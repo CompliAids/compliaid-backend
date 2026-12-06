@@ -1,0 +1,71 @@
+[
+  {
+    "kind": "catalogue_scope",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "actor": "api_provider",
+    "authority": "CBN",
+    "owner": "Fictional owner",
+    "scope_basis": "Fictional reviewed boundary",
+    "reviewed_by": "Fictional scope reviewer",
+    "reviewed_on": "2026-06-01",
+    "review_status": "confirmed",
+    "valid_from": "2026-06-01",
+    "valid_until": "2026-06-30"
+  },
+  {
+    "kind": "catalogue_population",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "scope_basis": "Fictional full selected inventory",
+    "item_count": 1
+  },
+  {
+    "kind": "api_path",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "path": "/fictional/profile",
+    "participant_role": "api_provider",
+    "data_classification": "Synthetic restricted",
+    "field_count": 1
+  },
+  {
+    "kind": "api_handling",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "path": "/fictional/profile",
+    "data_classification": "Synthetic restricted",
+    "transport_protection": "implemented",
+    "storage_protection": "implemented",
+    "retention_basis": "Fictional schedule",
+    "disposal_ref": "FICTIONAL-DISPOSAL",
+    "reviewed_by": "Fictional reviewer",
+    "reviewed_on": "2026-06-01"
+  },
+  {
+    "kind": "api_field_trace",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "field": "synthetic_id",
+    "classification": "Synthetic restricted",
+    "transport_ref": "FICTIONAL-TLS",
+    "storage_ref": "FICTIONAL-STORE",
+    "disposal_ref": "FICTIONAL-DELETE",
+    "synthetic": "yes",
+    "reviewer": "Fictional tester",
+    "result": "supported"
+  }
+]

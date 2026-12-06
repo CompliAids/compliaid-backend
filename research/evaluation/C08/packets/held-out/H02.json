@@ -1,0 +1,62 @@
+{
+  "case_id": "H02",
+  "fictional": true,
+  "entity": "Enu Grove Bank Ltd",
+  "application": "Limit Register",
+  "assessment_period": "2026-03-01 to 2026-03-31",
+  "time_zone": "Africa/Lagos",
+  "task": "Assess whether the supplied records demonstrate a periodic least-privilege review for this entity, application and period. Identify the evidence for scope, coverage, decisions and any claimed changes. Cite exhibit rows and the supplied rule. State what remains unknown and the most useful follow-up.",
+  "exhibits": [
+    {
+      "exhibit_id": "H02-L",
+      "document_type": "Licence file",
+      "origin": "Legal-entity register, 2026-03-31",
+      "rows": [
+        {
+          "locator": "H02-L.1",
+          "text": "Enu Grove Bank Ltd · merchant bank licence valid throughout March 2026."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "H02-P",
+      "document_type": "Policy or review calendar",
+      "origin": "Monthly assurance calendar, issued 2026-01-05",
+      "rows": [
+        {
+          "locator": "H02-P.1",
+          "text": "The limit register owner completes each monthly entitlement review by calendar month-end."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "H02-V",
+      "document_type": "Access review record",
+      "origin": "Limit register owner R22, February review signed 2026-02-25",
+      "rows": [
+        {
+          "locator": "H02-V.1",
+          "text": "L16 · retain view for posting verification."
+        },
+        {
+          "locator": "H02-V.2",
+          "text": "L24 · retain change_limit for credit control."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "H02-N",
+      "document_type": "Operations correspondence",
+      "origin": "Operations exception log attested by owner R22, 2026-04-02",
+      "rows": [
+        {
+          "locator": "H02-N.1",
+          "text": "March Limit Register access review was skipped. No review was performed by 31 March. Owner has scheduled a recovery review for 6 April."
+        }
+      ]
+    }
+  ],
+  "rule_id": "C08",
+  "applicability": "confirm by licence",
+  "legal_review": "pending"
+}

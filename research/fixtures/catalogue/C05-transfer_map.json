@@ -1,0 +1,56 @@
+[
+  {
+    "kind": "catalogue_scope",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "actor": "controller",
+    "authority": "NDPC",
+    "owner": "Fictional owner",
+    "scope_basis": "Fictional reviewed boundary",
+    "reviewed_by": "Fictional scope reviewer",
+    "reviewed_on": "2026-06-01",
+    "review_status": "confirmed",
+    "valid_from": "2026-06-01",
+    "valid_until": "2026-06-30"
+  },
+  {
+    "kind": "catalogue_population",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "scope_basis": "Fictional full selected inventory",
+    "item_count": 1
+  },
+  {
+    "kind": "transfer_flow",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "recipient": "Fictional recipient",
+    "destination": "Ghana",
+    "data_categories": "Synthetic profile",
+    "purpose": "Fictional analysis",
+    "occurred_at": "2026-06-10T09:00:00+01:00",
+    "onward_scope": "included",
+    "onward_count": 1
+  },
+  {
+    "kind": "transfer_onward",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "onward": "O1",
+    "recipient": "Fictional onward recipient",
+    "destination": "Kenya",
+    "data_categories": "Synthetic profile",
+    "purpose": "Fictional hosting",
+    "occurred_at": "2026-06-11T09:00:00+01:00"
+  }
+]

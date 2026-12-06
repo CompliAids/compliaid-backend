@@ -1,0 +1,72 @@
+[
+  {
+    "kind": "catalogue_scope",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "actor": "controller",
+    "authority": "customer_security",
+    "owner": "Fictional owner",
+    "scope_basis": "Fictional reviewed boundary",
+    "reviewed_by": "Fictional scope reviewer",
+    "reviewed_on": "2026-06-01",
+    "review_status": "confirmed",
+    "valid_from": "2026-06-01",
+    "valid_until": "2026-06-30"
+  },
+  {
+    "kind": "catalogue_population",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "scope_basis": "Fictional full selected inventory",
+    "item_count": 1
+  },
+  {
+    "kind": "platform_service",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "system": "Fictional platform",
+    "criticality": "Critical",
+    "communications_scope": "included"
+  },
+  {
+    "kind": "platform_assurance_target",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "scope_ref": "FICTIONAL-SYSTEM",
+    "required_kind": "operating_period",
+    "period_start": "2026-06-01",
+    "period_end": "2026-06-15",
+    "reviewed_by": "Fictional lead"
+  },
+  {
+    "kind": "platform_assurance_review",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "system": "Fictional platform",
+    "scope_ref": "FICTIONAL-SYSTEM",
+    "report_kind": "operating_period",
+    "assessor": "Fictional assessor",
+    "assessor_role": "independent",
+    "period_start": "2026-06-01",
+    "period_end": "2026-06-15",
+    "issued_on": "2026-06-16",
+    "reviewed_on": "2026-06-17",
+    "reviewed_by": "Fictional lead",
+    "report_ref": "FICTIONAL-ASSURANCE",
+    "exclusions": "none_confirmed",
+    "result": "supported"
+  }
+]

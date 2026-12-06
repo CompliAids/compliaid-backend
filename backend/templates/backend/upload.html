@@ -1,0 +1,15 @@
+{% extends "backend/base.html" %}
+{% block content %}
+<h1>Assess a document</h1>
+<p>Upload evidence for a C08 access-review assessment. Review the proposed facts, then run the check.</p>
+<section><h2>Upload and scope</h2>
+<p>PDF, TXT, CSV or JSON, up to 5 MiB. Proposals need your review of the company, application and assessment period.</p>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}
+{{ form.non_field_errors }}
+<div class="grid">{% for field in form %}<div>{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}</div>
+<button type="submit">Upload and extract facts</button>
+</form></section>
+<section><h2>Saved assessments</h2><ul>
+{% for case in cases %}<li><a href="{% url 'workspace-detail' case.id %}">{{ case.entity }} — {{ case.application }}</a><br><small>{{ case.start }} to {{ case.end }} · {{ case.environment }}</small></li>
+{% empty %}<li>Your assessments will appear here after an upload.</li>{% endfor %}</ul></section>
+{% endblock %}

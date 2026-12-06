@@ -1,0 +1,53 @@
+[
+  {
+    "entity": "Fictional Assurance Bank",
+    "application": "Payments Gateway",
+    "environment": "production",
+    "kind": "licence",
+    "at": "2026-06-20T14:00:00+01:00",
+    "class": "payment service bank"
+  },
+  {
+    "entity": "Fictional Assurance Bank",
+    "application": "Payments Gateway",
+    "environment": "production",
+    "kind": "release_population",
+    "at": "2026-06-20T14:00:00+01:00",
+    "release_count": 1
+  },
+  {
+    "entity": "Fictional Assurance Bank",
+    "application": "Payments Gateway",
+    "environment": "production",
+    "kind": "release",
+    "at": "2026-06-20T12:00:00+01:00",
+    "release": "R1",
+    "product": "Gateway",
+    "release_version": "sha256:fictional-v1"
+  },
+  {
+    "entity": "Fictional Assurance Bank",
+    "application": "Payments Gateway",
+    "environment": "production",
+    "kind": "release_assessment",
+    "at": "2026-06-18T09:00:00+01:00",
+    "release": "R1",
+    "product": "Gateway",
+    "release_version": "sha256:fictional-v1",
+    "assessor": "Fictional Information Security",
+    "assessment_ref": "RA-TEST-1",
+    "adequacy": "supported"
+  },
+  {
+    "entity": "Fictional Assurance Bank",
+    "application": "Payments Gateway",
+    "environment": "production",
+    "kind": "release_signoff",
+    "at": "2026-06-19T09:00:00+01:00",
+    "release": "R1",
+    "product": "Gateway",
+    "release_version": "sha256:fictional-v1",
+    "reviewer": "Fictional security reviewer",
+    "outcome": "approved"
+  }
+]

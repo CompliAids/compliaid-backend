@@ -1,0 +1,103 @@
+{
+  "case_id": "H06",
+  "fictional": true,
+  "entity": "Ondara Vale Bank Ltd",
+  "application": "Recovery Workbench",
+  "assessment_period": "2026-05-01 to 2026-05-31",
+  "time_zone": "Africa/Lagos",
+  "task": "Assess whether the supplied records demonstrate a periodic least-privilege review for this entity, application and period. Identify the evidence for scope, coverage, decisions and any claimed changes. Cite exhibit rows and the supplied rule. State what remains unknown and the most useful follow-up.",
+  "exhibits": [
+    {
+      "exhibit_id": "H06-L",
+      "document_type": "Licence file",
+      "origin": "Register extract attested 2026-05-31",
+      "rows": [
+        {
+          "locator": "H06-L.1",
+          "text": "Ondara Vale Bank Ltd · commercial bank throughout May 2026."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "H06-P",
+      "document_type": "Policy or review calendar",
+      "origin": "Operations calendar effective 2026-01-01",
+      "rows": [
+        {
+          "locator": "H06-P.1",
+          "text": "Review all named users of Recovery Workbench monthly."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "H06-R",
+      "document_type": "Application entitlement export",
+      "origin": "Production effective-access export at 2026-05-27 08:30, all named users",
+      "rows": [
+        {
+          "locator": "H06-R.1",
+          "text": "W08 · adjust"
+        },
+        {
+          "locator": "H06-R.2",
+          "text": "W22 · view"
+        }
+      ]
+    },
+    {
+      "exhibit_id": "H06-M",
+      "document_type": "Approved role permissions",
+      "origin": "May duties matrix",
+      "rows": [
+        {
+          "locator": "H06-M.1",
+          "text": "Claims specialists need view. Adjustment supervisors may adjust."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "H06-V",
+      "document_type": "Access review record",
+      "origin": "Workbench owner R11, signed 2026-05-27 12:15",
+      "rows": [
+        {
+          "locator": "H06-V.1",
+          "text": "W08 · claims specialist · remove adjust; authority limited to view."
+        },
+        {
+          "locator": "H06-V.2",
+          "text": "W22 · claims specialist · retain view for claim lookup."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "H06-T",
+      "document_type": "Change ticket",
+      "origin": "Help desk record WB-13",
+      "rows": [
+        {
+          "locator": "H06-T.1",
+          "text": "2026-05-28 09:20 · application administrator reports W08 adjust removed."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "H06-A",
+      "document_type": "Application audit trail",
+      "origin": "Workbench authorisation log, 2026-05-28",
+      "rows": [
+        {
+          "locator": "H06-A.1",
+          "text": "10:40 · W08 · adjust · authorised by inherited team grant."
+        },
+        {
+          "locator": "H06-A.2",
+          "text": "10:41 · W08 · adjustment transaction committed."
+        }
+      ]
+    }
+  ],
+  "rule_id": "C08",
+  "applicability": "confirm by licence",
+  "legal_review": "pending"
+}

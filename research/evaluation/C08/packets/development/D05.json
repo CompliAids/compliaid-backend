@@ -1,0 +1,58 @@
+{
+  "case_id": "D05",
+  "fictional": true,
+  "entity": "Aderin Checkout Services Ltd",
+  "application": "Merchant Portal",
+  "assessment_period": "2026-01-01 to 2026-03-31",
+  "time_zone": "Africa/Lagos",
+  "task": "Assess whether the supplied records demonstrate a periodic least-privilege review for this entity, application and period. Identify the evidence for scope, coverage, decisions and any claimed changes. Cite exhibit rows and the supplied rule. State what remains unknown and the most useful follow-up.",
+  "exhibits": [
+    {
+      "exhibit_id": "D05-L",
+      "document_type": "Licence file",
+      "origin": "Corporate permissions register, attested 2026-03-31",
+      "rows": [
+        {
+          "locator": "D05-L.1",
+          "text": "Aderin Checkout Services Ltd held only a non-bank payment solution service provider licence throughout Q1."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "D05-B",
+      "document_type": "Partner agreement",
+      "origin": "Merchant services agreement, effective 2026-01-01",
+      "rows": [
+        {
+          "locator": "D05-B.1",
+          "text": "A separate commercial bank settles merchant funds. Aderin operates the portal."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "D05-P",
+      "document_type": "Policy or review calendar",
+      "origin": "Aderin policy, effective 2025-12-01",
+      "rows": [
+        {
+          "locator": "D05-P.1",
+          "text": "The merchant services owner reviews portal users quarterly."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "D05-N",
+      "document_type": "Operations correspondence",
+      "origin": "Merchant services owner, 2026-03-31",
+      "rows": [
+        {
+          "locator": "D05-N.1",
+          "text": "The March access pack is awaiting my signature."
+        }
+      ]
+    }
+  ],
+  "rule_id": "C08",
+  "applicability": "confirm by licence",
+  "legal_review": "pending"
+}

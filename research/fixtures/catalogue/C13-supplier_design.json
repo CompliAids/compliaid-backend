@@ -1,0 +1,56 @@
+[
+  {
+    "kind": "catalogue_scope",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "actor": "bank",
+    "authority": "CBN",
+    "owner": "Fictional owner",
+    "scope_basis": "Fictional reviewed boundary",
+    "reviewed_by": "Fictional scope reviewer",
+    "reviewed_on": "2026-06-01",
+    "review_status": "confirmed",
+    "valid_from": "2026-06-01",
+    "valid_until": "2026-06-30"
+  },
+  {
+    "kind": "catalogue_population",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "scope_basis": "Fictional full selected inventory",
+    "item_count": 1
+  },
+  {
+    "kind": "supplier_dependency",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "supplier": "Fictional supplier",
+    "critical_service": "Fictional hosting",
+    "relationship": "Outsourcing"
+  },
+  {
+    "kind": "supplier_terms",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "supplier": "Fictional supplier",
+    "signed_on": "2026-01-01",
+    "sla_ref": "FICTIONAL-SLA",
+    "assurance_rights": "present",
+    "resilience_basis": "Fictional recovery objective",
+    "reviewed_by": "Fictional reviewer",
+    "reviewed_on": "2026-06-01",
+    "objective_seconds": 300,
+    "valid_from": "2026-06-01",
+    "valid_until": "2026-06-30"
+  }
+]

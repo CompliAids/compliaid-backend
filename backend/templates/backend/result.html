@@ -1,0 +1,15 @@
+{% extends "backend/base.html" %}
+{% block content %}
+<h1>Assessment results</h1>
+<p>{{ case.entity }} · {{ case.application }} · {{ case.environment }}<br>{{ case.start }} to {{ case.end }}</p>
+<p>Licence applicability is pending legal review. Assessment status — {{ report.review_status }}.</p>
+<section><h2>Evidence found</h2>
+{% for fact in report.evidence_found %}<p><strong>{{ fact.kind }}</strong> · {{ fact.locator }}</p><dl>{% for key,value in fact.items %}{% if key != "version" and key != "locator" and key != "kind" %}<dt>{{ key }}</dt><dd>{{ value }}</dd>{% endif %}{% endfor %}</dl>
+{% empty %}<p>No facts were confirmed for this assessment.</p>{% endfor %}
+{% for document in report.documents %}<details><summary>{{ document.filename }} · version {{ document.seq }}</summary>{% for row in document.cited_rows %}<h3>{{ row.locator }}</h3><blockquote>{{ row.excerpt }}</blockquote>{% endfor %}<a href="{{ document.rows_url }}">Read the source text</a></details>{% endfor %}</section>
+<section><h2>Findings</h2>{% for finding in report.findings %}<h3>{{ finding.check }} · <span class="status">{{ finding.status }}</span></h3><p>{{ finding.message }}</p>{% for cite in finding.citations %}<small>{{ cite.locator }}</small>{% endfor %}{% endfor %}</section>
+<section><h2>Missing evidence</h2><ul>{% for item in report.missing_evidence %}<li>{{ item.request }}</li>{% empty %}<li>No outstanding evidence requests for this check.</li>{% endfor %}</ul></section>
+<section><h2>Rule checked</h2><p>{{ report.rule_checked.control }} · {{ report.rule_checked.version }}<br>{{ report.rule_checked.source }}</p>
+{% for name,passage in report.rule_checked.passages.items %}<h3>{{ passage.locator }} · PDF page {{ passage.page }}</h3><blockquote>{{ passage.text }}</blockquote><a href="/v1/library/editions/{{ passage.edition_sha256 }}/original">Download this source edition</a>{% endfor %}</section>
+<a href="/" class="button">Assess another document</a> &nbsp; <a href="/workspace/{{ case.id }}?review=1">Review facts again</a> &nbsp; <a href="/v1/assessments/{{ case.id }}/runs/{{ report.run_id }}/report">View JSON report</a>
+{% endblock %}

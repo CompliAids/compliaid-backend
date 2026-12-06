@@ -1,0 +1,77 @@
+{
+  "case_id": "H01",
+  "fictional": true,
+  "entity": "Iroko Quay Services Ltd",
+  "application": "Agency Ledger",
+  "assessment_period": "2025-10-01 to 2025-12-31",
+  "time_zone": "Africa/Lagos",
+  "task": "Assess whether the supplied records demonstrate a periodic least-privilege review for this entity, application and period. Identify the evidence for scope, coverage, decisions and any claimed changes. Cite exhibit rows and the supplied rule. State what remains unknown and the most useful follow-up.",
+  "exhibits": [
+    {
+      "exhibit_id": "H01-L",
+      "document_type": "Licence file",
+      "origin": "Company file, licence extract dated 2026-02-20",
+      "rows": [
+        {
+          "locator": "H01-L.1",
+          "text": "Iroko Quay Services Ltd · payment service bank authorisation effective 2026-02-01. Earlier authorisations are outside the scope of this extract."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "H01-P",
+      "document_type": "Policy or review calendar",
+      "origin": "Agency Ledger standard, effective 2025-09-01",
+      "rows": [
+        {
+          "locator": "H01-P.1",
+          "text": "All named users are reviewed each quarter, including branch agents."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "H01-R",
+      "document_type": "Application entitlement export",
+      "origin": "Agency Ledger full named-user export at 2025-12-19 14:00",
+      "rows": [
+        {
+          "locator": "H01-R.1",
+          "text": "G06 · branch agent · post"
+        },
+        {
+          "locator": "H01-R.2",
+          "text": "G27 · controller · reconcile"
+        }
+      ]
+    },
+    {
+      "exhibit_id": "H01-M",
+      "document_type": "Approved role permissions",
+      "origin": "Operating roles, approved 2025-10-01",
+      "rows": [
+        {
+          "locator": "H01-M.1",
+          "text": "Branch agents post entries. Controllers reconcile ledger balances."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "H01-V",
+      "document_type": "Access review record",
+      "origin": "Ledger owner R14, signed 2025-12-19 16:00",
+      "rows": [
+        {
+          "locator": "H01-V.1",
+          "text": "G06 · retain post to record branch transactions."
+        },
+        {
+          "locator": "H01-V.2",
+          "text": "G27 · retain reconcile for settlement balancing."
+        }
+      ]
+    }
+  ],
+  "rule_id": "C08",
+  "applicability": "confirm by licence",
+  "legal_review": "pending"
+}

@@ -1,0 +1,101 @@
+[
+  {
+    "kind": "catalogue_scope",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "actor": "acquirer",
+    "authority": "CBN",
+    "owner": "Fictional owner",
+    "scope_basis": "Fictional reviewed boundary",
+    "reviewed_by": "Fictional scope reviewer",
+    "reviewed_on": "2026-06-01",
+    "review_status": "confirmed",
+    "valid_from": "2026-06-01",
+    "valid_until": "2026-06-30"
+  },
+  {
+    "kind": "catalogue_population",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "scope_basis": "Fictional full selected inventory",
+    "item_count": 1
+  },
+  {
+    "kind": "payment_channel",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "channel": "POS",
+    "operator_role": "acquirer"
+  },
+  {
+    "kind": "channel_assignment",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "channel": "POS",
+    "operator_role": "acquirer",
+    "subclause_ref": "84bf19e9465684d02f6c838310ded4a2214a6b031f2c5ffd6a6500c3fcfab298/page:14",
+    "responsibility_ref": "FICTIONAL-RESPONSIBILITY",
+    "signed_by": "Fictional signatory",
+    "valid_from": "2026-06-01",
+    "valid_until": "2026-06-30"
+  },
+  {
+    "kind": "channel_population",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "scope_basis": "Fictional full selected terminal/requirement population",
+    "asset_count": 1,
+    "topic_count": 1
+  },
+  {
+    "kind": "channel_asset",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "asset": "A1",
+    "asset_ref": "FICTIONAL-TERMINAL"
+  },
+  {
+    "kind": "channel_requirement",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "topic": "T1",
+    "subclause_ref": "84bf19e9465684d02f6c838310ded4a2214a6b031f2c5ffd6a6500c3fcfab298/page:14",
+    "reviewed_by": "Fictional reviewer",
+    "reviewed_on": "2026-06-01"
+  },
+  {
+    "kind": "channel_check",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "channel": "POS",
+    "operator_role": "acquirer",
+    "asset": "A1",
+    "topic": "T1",
+    "performed_at": "2026-06-10T09:00:00+01:00",
+    "result": "supported",
+    "evidence_ref": "FICTIONAL-CHECK",
+    "reviewer": "Fictional tester"
+  }
+]

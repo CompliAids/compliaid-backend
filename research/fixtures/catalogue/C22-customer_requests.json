@@ -1,0 +1,76 @@
+[
+  {
+    "kind": "catalogue_scope",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "actor": "lender",
+    "authority": "FCCPC",
+    "owner": "Fictional owner",
+    "scope_basis": "Fictional reviewed boundary",
+    "reviewed_by": "Fictional scope reviewer",
+    "reviewed_on": "2026-06-01",
+    "review_status": "confirmed",
+    "valid_from": "2026-06-01",
+    "valid_until": "2026-06-30"
+  },
+  {
+    "kind": "catalogue_population",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "scope_basis": "Fictional full selected inventory",
+    "item_count": 1
+  },
+  {
+    "kind": "lending_service",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "channel": "Fictional lending app",
+    "processing_scope": "Synthetic borrower data",
+    "covered_role": "lender"
+  },
+  {
+    "kind": "lending_request_population",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "scope_basis": "Fictional full selected usage requests",
+    "request_count": 1
+  },
+  {
+    "kind": "usage_statement_request",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "request": "Q1",
+    "request_type": "usage_statement",
+    "received_at": "2026-06-10T09:00:00+01:00",
+    "deadline_review": "confirmed",
+    "deadline_basis": "Fictional reviewed request clock",
+    "max_hours": 24
+  },
+  {
+    "kind": "usage_statement_response",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "request": "Q1",
+    "request_type": "usage_statement",
+    "sent_at": "2026-06-11T08:59:59+01:00",
+    "delivery_ref": "FICTIONAL-DELIVERY",
+    "completeness": "complete",
+    "reviewed_by": "Fictional reviewer"
+  }
+]

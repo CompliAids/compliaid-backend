@@ -1,0 +1,55 @@
+[
+  {
+    "kind": "catalogue_scope",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "actor": "api_provider",
+    "authority": "CBN",
+    "owner": "Fictional owner",
+    "scope_basis": "Fictional reviewed boundary",
+    "reviewed_by": "Fictional scope reviewer",
+    "reviewed_on": "2026-06-01",
+    "review_status": "confirmed",
+    "valid_from": "2026-06-01",
+    "valid_until": "2026-06-30"
+  },
+  {
+    "kind": "catalogue_population",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "scope_basis": "Fictional full selected inventory",
+    "item_count": 1
+  },
+  {
+    "kind": "api_path",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "path": "/fictional/profile",
+    "participant_role": "api_provider",
+    "data_classification": "Synthetic restricted",
+    "field_count": 1
+  },
+  {
+    "kind": "api_protection",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "path": "/fictional/profile",
+    "configured": "implemented",
+    "configuration_ref": "FICTIONAL-CONFIG",
+    "observed_at": "2026-06-10T09:00:00+01:00",
+    "tested_at": "2026-06-11T09:00:00+01:00",
+    "result": "supported",
+    "test_ref": "FICTIONAL-TEST",
+    "reviewer": "Fictional tester"
+  }
+]

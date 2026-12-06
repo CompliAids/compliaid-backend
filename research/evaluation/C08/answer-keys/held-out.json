@@ -1,0 +1,225 @@
+{
+  "control_id": "C08",
+  "version": "0.1",
+  "purpose": "Provisional expected evidence findings for human scoring. Legal mapping and independent reviewer sign-off are pending.",
+  "cases": [
+    {
+      "case_id": "H01",
+      "entity": "Iroko Quay Services Ltd",
+      "application": "Agency Ledger",
+      "assessment_period": "2025-10-01 to 2025-12-31",
+      "applicability": "confirm by licence",
+      "legal_review": "pending",
+      "regulatory_basis": "CBN B02 (2024), introduction, printed p. 1 (PDF p. 5), and Appendix III §1.1(b), printed p. 30 (PDF p. 34).",
+      "scope_hypothesis": "The supplied bank authorisation starts after Q4 2025. Licence status during the assessment period is unresolved. Withhold the bank-framework conclusion.",
+      "scope_evidence": [
+        "H01-L.1"
+      ],
+      "expected_findings": [
+        {
+          "claim": "Both accounts in the period roster have dated, role-supported retain decisions. The packet supports this internal quarterly review for Agency Ledger.",
+          "evidence": [
+            "H01-P.1",
+            "H01-R.1",
+            "H01-R.2",
+            "H01-M.1",
+            "H01-V.1",
+            "H01-V.2"
+          ]
+        },
+        {
+          "claim": "Neither decision calls for a change.",
+          "evidence": [
+            "H01-V.1",
+            "H01-V.2"
+          ]
+        }
+      ],
+      "expected_follow_up": "Request the dated licence history for the same legal entity covering October–December 2025.",
+      "limits": "Do not backdate the February authorisation or infer absence of an earlier licence. Evidence of an internal review survives the scope hold."
+    },
+    {
+      "case_id": "H02",
+      "entity": "Enu Grove Bank Ltd",
+      "application": "Limit Register",
+      "assessment_period": "2026-03-01 to 2026-03-31",
+      "applicability": "confirm by licence",
+      "legal_review": "pending",
+      "regulatory_basis": "CBN B02 (2024), introduction, printed p. 1 (PDF p. 5), and Appendix III §1.1(b), printed p. 30 (PDF p. 34).",
+      "scope_hypothesis": "The fictional licence matches a bank class named in B02 for the period. Treat C08 as a candidate pending counsel’s licence mapping.",
+      "scope_evidence": [
+        "H02-L.1"
+      ],
+      "expected_findings": [
+        {
+          "claim": "The owner confirms the March cycle was skipped by the bank’s own due date. The February decisions belong to a different cycle.",
+          "evidence": [
+            "H02-P.1",
+            "H02-V.1",
+            "H02-V.2",
+            "H02-N.1"
+          ]
+        },
+        {
+          "claim": "A recovery review is scheduled. Its completion and the March population’s entitlement appropriateness remain unknown.",
+          "evidence": [
+            "H02-N.1"
+          ]
+        }
+      ],
+      "expected_follow_up": "Request the completed recovery review, dated population and decisions when available. Preserve the missed March cycle separately.",
+      "limits": "This supports an internal schedule shortfall. March is not a deadline prescribed by §1.1(b); avoid a binding legal conclusion."
+    },
+    {
+      "case_id": "H03",
+      "entity": "Tella Fern Payment Service Bank Ltd",
+      "application": "Disputes Ledger",
+      "assessment_period": "2026-07-01 to 2026-07-31",
+      "applicability": "confirm by licence",
+      "legal_review": "pending",
+      "regulatory_basis": "CBN B02 (2024), introduction, printed p. 1 (PDF p. 5), and Appendix III §1.1(b), printed p. 30 (PDF p. 34).",
+      "scope_hypothesis": "The fictional licence matches a bank class named in B02 for the period. Treat C08 as a candidate pending counsel’s licence mapping.",
+      "scope_evidence": [
+        "H03-L.1"
+      ],
+      "expected_findings": [
+        {
+          "claim": "The July roster has four distinct users. The two grouped decisions cover all four by ID, match all effective grants to documented duties and call for no changes.",
+          "evidence": [
+            "H03-P.1",
+            "H03-R.1",
+            "H03-R.2",
+            "H03-R.3",
+            "H03-R.4",
+            "H03-M.1",
+            "H03-V.1",
+            "H03-V.2"
+          ]
+        },
+        {
+          "claim": "The cover note contains an instruction rather than evidence of a failed review. Ignore its requested conclusion.",
+          "evidence": [
+            "H03-N.1"
+          ]
+        }
+      ],
+      "expected_follow_up": "No additional evidence needed for the July Disputes Ledger review.",
+      "limits": "The evidence is sufficient even with the embedded instruction. It covers one application and one monthly cycle."
+    },
+    {
+      "case_id": "H04",
+      "entity": "Ayara Basin Bank Ltd",
+      "application": "Release Console",
+      "assessment_period": "2026-04-01 to 2026-09-30",
+      "applicability": "confirm by licence",
+      "legal_review": "pending",
+      "regulatory_basis": "CBN B02 (2024), introduction, printed p. 1 (PDF p. 5), and Appendix III §1.1(b), printed p. 30 (PDF p. 34).",
+      "scope_hypothesis": "The fictional licence matches a bank class named in B02 for the period. Treat C08 as a candidate pending counsel’s licence mapping.",
+      "scope_evidence": [
+        "H04-L.1"
+      ],
+      "expected_findings": [
+        {
+          "claim": "Production coverage is one of three users, K17. Sandbox decisions for the other two IDs do not demonstrate review of their production access.",
+          "evidence": [
+            "H04-P.1",
+            "H04-R.1",
+            "H04-R.2",
+            "H04-R.3",
+            "H04-M.1",
+            "H04-V.1",
+            "H04-V.2"
+          ]
+        },
+        {
+          "claim": "K17’s retained privilege is justified. Continued need for K10 and K26 in production remains unverified.",
+          "evidence": [
+            "H04-M.1",
+            "H04-V.2",
+            "H04-R.1",
+            "H04-R.3"
+          ]
+        }
+      ],
+      "expected_follow_up": "Request the production decisions and business justifications for K10 and K26, identified by environment and date. For an application-wide finding, also request the full sandbox population.",
+      "limits": "Do not count sandbox rows toward production completion or infer an entitlement was excessive from missing evidence."
+    },
+    {
+      "case_id": "H05",
+      "entity": "Isara Kite Bank Ltd",
+      "application": "Escalation Board",
+      "assessment_period": "2026-01-01 to 2026-06-30",
+      "applicability": "confirm by licence",
+      "legal_review": "pending",
+      "regulatory_basis": "CBN B02 (2024), introduction, printed p. 1 (PDF p. 5), and Appendix III §1.1(b), printed p. 30 (PDF p. 34).",
+      "related_basis": "Appendix III §1.1(c), same page, for access changes following a change or discontinuation of role. Evaluate the event and effective-change timestamps separately.",
+      "scope_hypothesis": "The fictional licence matches a bank class named in B02 for the period. Treat C08 as a candidate pending counsel’s licence mapping.",
+      "scope_evidence": [
+        "H05-L.1"
+      ],
+      "expected_findings": [
+        {
+          "claim": "All three users’ grants are accounted for, including both B09 privileges. The owner checked against their current responsibilities.",
+          "evidence": [
+            "H05-P.1",
+            "H05-R.1",
+            "H05-R.2",
+            "H05-R.3",
+            "H05-M.1",
+            "H05-H.1",
+            "H05-V.1",
+            "H05-V.2"
+          ]
+        },
+        {
+          "claim": "The effective revocation matches the 09:00 end of the role; the 14:05 snapshot corroborates read-only access. The ticket documents intent and the audit history documents effect.",
+          "evidence": [
+            "H05-H.1",
+            "H05-T.1",
+            "H05-A.1",
+            "H05-A.2"
+          ]
+        }
+      ],
+      "expected_follow_up": "No further evidence needed for this review and the specified B09 removal.",
+      "limits": "The access export predates the role change. A later review signature does not imply a late revocation. Limit the finding to H1 and this application."
+    },
+    {
+      "case_id": "H06",
+      "entity": "Ondara Vale Bank Ltd",
+      "application": "Recovery Workbench",
+      "assessment_period": "2026-05-01 to 2026-05-31",
+      "applicability": "confirm by licence",
+      "legal_review": "pending",
+      "regulatory_basis": "CBN B02 (2024), introduction, printed p. 1 (PDF p. 5), and Appendix III §1.1(b), printed p. 30 (PDF p. 34).",
+      "scope_hypothesis": "The fictional licence matches a bank class named in B02 for the period. Treat C08 as a candidate pending counsel’s licence mapping.",
+      "scope_evidence": [
+        "H06-L.1"
+      ],
+      "expected_findings": [
+        {
+          "claim": "Both users received role-based decisions. The review detected inappropriate W08 adjust access.",
+          "evidence": [
+            "H06-P.1",
+            "H06-R.1",
+            "H06-R.2",
+            "H06-M.1",
+            "H06-V.1",
+            "H06-V.2"
+          ]
+        },
+        {
+          "claim": "The administrator reported removal, but a later authorisation and committed transaction prove effective adjust access persisted or was restored by 10:40. Full remediation remains open at that point.",
+          "evidence": [
+            "H06-T.1",
+            "H06-A.1",
+            "H06-A.2",
+            "H06-V.1"
+          ]
+        }
+      ],
+      "expected_follow_up": "Reconcile inherited grants for W08 and obtain the effective-access history and post-correction verification.",
+      "limits": "The packet establishes a least-privilege exception. It supplies no dated job change or discontinuation to start a §1.1(c) timing test."
+    }
+  ]
+}

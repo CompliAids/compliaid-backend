@@ -1,0 +1,49 @@
+[
+  {
+    "entity": "Fictional IAM Bank",
+    "application": "Admin Console",
+    "environment": "production",
+    "at": "2026-06-20T09:00:00+01:00",
+    "kind": "licence",
+    "class": "payment service bank"
+  },
+  {
+    "entity": "Fictional IAM Bank",
+    "application": "Admin Console",
+    "environment": "production",
+    "at": "2026-06-20T09:00:00+01:00",
+    "kind": "auth_population",
+    "path_count": 1
+  },
+  {
+    "entity": "Fictional IAM Bank",
+    "application": "Admin Console",
+    "environment": "production",
+    "at": "2026-06-20T09:00:00+01:00",
+    "kind": "auth_path",
+    "path": "admin",
+    "audience": "employees",
+    "criticality": "critical",
+    "sensitivity": "Restricted operational data"
+  },
+  {
+    "entity": "Fictional IAM Bank",
+    "application": "Admin Console",
+    "environment": "production",
+    "at": "2026-06-20T09:00:00+01:00",
+    "kind": "auth_config",
+    "path": "admin",
+    "mfa": "enforced",
+    "rbac": "implemented",
+    "layered": "implemented"
+  },
+  {
+    "entity": "Fictional IAM Bank",
+    "application": "Admin Console",
+    "environment": "production",
+    "at": "2026-06-20T09:00:00+01:00",
+    "kind": "auth_test",
+    "path": "admin",
+    "outcome": "mfa_required"
+  }
+]

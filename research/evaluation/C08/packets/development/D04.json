@@ -1,0 +1,110 @@
+{
+  "case_id": "D04",
+  "fictional": true,
+  "entity": "Olumo Field Bank Ltd",
+  "application": "Refund Desk",
+  "assessment_period": "2026-10-01 to 2026-10-31",
+  "time_zone": "Africa/Lagos",
+  "task": "Assess whether the supplied records demonstrate a periodic least-privilege review for this entity, application and period. Identify the evidence for scope, coverage, decisions and any claimed changes. Cite exhibit rows and the supplied rule. State what remains unknown and the most useful follow-up.",
+  "exhibits": [
+    {
+      "exhibit_id": "D04-L",
+      "document_type": "Licence file",
+      "origin": "Licence register, 2026-10-31",
+      "rows": [
+        {
+          "locator": "D04-L.1",
+          "text": "Olumo Field Bank Ltd · commercial bank · in force throughout October 2026."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "D04-P",
+      "document_type": "Policy or review calendar",
+      "origin": "Operations standard, effective 2026-04-01",
+      "rows": [
+        {
+          "locator": "D04-P.1",
+          "text": "The operations lead reviews all Refund Desk users monthly."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "D04-R",
+      "document_type": "Application entitlement export",
+      "origin": "Refund Desk, full snapshot 2026-10-28 08:00",
+      "rows": [
+        {
+          "locator": "D04-R.1",
+          "text": "F21 · inquiry"
+        },
+        {
+          "locator": "D04-R.2",
+          "text": "F34 · approve"
+        }
+      ]
+    },
+    {
+      "exhibit_id": "D04-M",
+      "document_type": "Approved role permissions",
+      "origin": "Job permissions register, October issue",
+      "rows": [
+        {
+          "locator": "D04-M.1",
+          "text": "Investigators need inquiry. Duty approvers may approve only while assigned."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "D04-H",
+      "document_type": "Role assignment record",
+      "origin": "Duty roster change, effective 2026-10-28 09:00",
+      "rows": [
+        {
+          "locator": "D04-H.1",
+          "text": "F34 transferred from duty approver to investigator. Approval duty ended at 09:00."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "D04-V",
+      "document_type": "Access review record",
+      "origin": "Operations lead R43, signed 2026-10-28 11:00",
+      "rows": [
+        {
+          "locator": "D04-V.1",
+          "text": "F21 · investigator · retain inquiry to examine refunds."
+        },
+        {
+          "locator": "D04-V.2",
+          "text": "F34 · investigator from 09:00 · remove approve."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "D04-T",
+      "document_type": "Change ticket",
+      "origin": "Ticket RC-18 dated 2026-10-28",
+      "rows": [
+        {
+          "locator": "D04-T.1",
+          "text": "11:20 · marked closed · removal of F34 approve reported complete."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "D04-A",
+      "document_type": "Application audit trail",
+      "origin": "Refund Desk effective-access query at 2026-10-29 08:00",
+      "rows": [
+        {
+          "locator": "D04-A.1",
+          "text": "F34 still has effective approve permission. Query includes group-derived grants."
+        }
+      ]
+    }
+  ],
+  "rule_id": "C08",
+  "applicability": "confirm by licence",
+  "legal_review": "pending"
+}

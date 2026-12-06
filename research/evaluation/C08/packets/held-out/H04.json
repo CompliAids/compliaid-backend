@@ -1,0 +1,81 @@
+{
+  "case_id": "H04",
+  "fictional": true,
+  "entity": "Ayara Basin Bank Ltd",
+  "application": "Release Console",
+  "assessment_period": "2026-04-01 to 2026-09-30",
+  "time_zone": "Africa/Lagos",
+  "task": "Assess whether the supplied records demonstrate a periodic least-privilege review for this entity, application and period. Identify the evidence for scope, coverage, decisions and any claimed changes. Cite exhibit rows and the supplied rule. State what remains unknown and the most useful follow-up.",
+  "exhibits": [
+    {
+      "exhibit_id": "H04-L",
+      "document_type": "Licence file",
+      "origin": "Licence file extract dated 2026-09-30",
+      "rows": [
+        {
+          "locator": "H04-L.1",
+          "text": "Ayara Basin Bank Ltd · commercial bank throughout 2026."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "H04-P",
+      "document_type": "Policy or review calendar",
+      "origin": "Engineering assurance calendar, effective 2026-04-01",
+      "rows": [
+        {
+          "locator": "H04-P.1",
+          "text": "The console owner reviews production and sandbox named users separately every six months. The cycle ends on 30 September."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "H04-R",
+      "document_type": "Application entitlement export",
+      "origin": "Release Console production snapshot at 2026-09-29 08:30; all active named accounts",
+      "rows": [
+        {
+          "locator": "H04-R.1",
+          "text": "K10 · build_read"
+        },
+        {
+          "locator": "H04-R.2",
+          "text": "K17 · deploy"
+        },
+        {
+          "locator": "H04-R.3",
+          "text": "K26 · build_read"
+        }
+      ]
+    },
+    {
+      "exhibit_id": "H04-M",
+      "document_type": "Approved role permissions",
+      "origin": "Release roles approved 2026-03-18",
+      "rows": [
+        {
+          "locator": "H04-M.1",
+          "text": "Builders need build_read. Release managers need deploy."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "H04-V",
+      "document_type": "Access review record",
+      "origin": "Engineering owner R31, signed 2026-09-29",
+      "rows": [
+        {
+          "locator": "H04-V.1",
+          "text": "Sandbox review · K10 and K26 retained build_read for sandbox builds."
+        },
+        {
+          "locator": "H04-V.2",
+          "text": "Production review · K17 retained deploy as assigned release manager."
+        }
+      ]
+    }
+  ],
+  "rule_id": "C08",
+  "applicability": "confirm by licence",
+  "legal_review": "pending"
+}

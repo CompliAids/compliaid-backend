@@ -1,0 +1,102 @@
+[
+  {
+    "kind": "catalogue_scope",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "actor": "custodian",
+    "authority": "SEC",
+    "owner": "Fictional owner",
+    "scope_basis": "Fictional reviewed boundary",
+    "reviewed_by": "Fictional scope reviewer",
+    "reviewed_on": "2026-06-01",
+    "review_status": "confirmed",
+    "valid_from": "2026-06-01",
+    "valid_until": "2026-06-30"
+  },
+  {
+    "kind": "catalogue_population",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "scope_basis": "Fictional full selected inventory",
+    "item_count": 1
+  },
+  {
+    "kind": "custody_dependency",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "custodian": "Fictional Catalogue Ltd",
+    "service": "Fictional custody",
+    "supplier": "Fictional supplier",
+    "access_scope": "Synthetic client metadata"
+  },
+  {
+    "kind": "custody_approval",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "service": "Fictional custody",
+    "role": "custodian",
+    "approval_ref": "FICTIONAL-APPROVAL",
+    "reviewed_by": "Fictional counsel",
+    "valid_from": "2026-06-01",
+    "valid_until": "2026-06-30"
+  },
+  {
+    "kind": "custody_safeguard",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "supplier": "Fictional supplier",
+    "confidentiality_state": "implemented",
+    "access_review_ref": "FICTIONAL-ACCESS",
+    "security_review_ref": "FICTIONAL-SECURITY",
+    "reviewed_by": "Fictional reviewer",
+    "reviewed_on": "2026-06-01"
+  },
+  {
+    "kind": "custody_risk_population",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "scope_basis": "Fictional full selected supplier risks",
+    "risk_count": 1
+  },
+  {
+    "kind": "custody_risk",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "risk": "R1",
+    "threat": "Fictional supplier access",
+    "owner": "Fictional risk owner"
+  },
+  {
+    "kind": "custody_risk_review",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "risk": "R1",
+    "assessed_on": "2026-06-10",
+    "reviewer": "Fictional assessor",
+    "result": "supported",
+    "mitigation_ref": "FICTIONAL-MITIGATION",
+    "issue_count": 0
+  }
+]

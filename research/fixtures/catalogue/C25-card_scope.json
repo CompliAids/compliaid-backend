@@ -1,0 +1,55 @@
+[
+  {
+    "kind": "catalogue_scope",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "actor": "card_environment_owner",
+    "authority": "customer_card_scope",
+    "owner": "Fictional owner",
+    "scope_basis": "Fictional reviewed boundary",
+    "reviewed_by": "Fictional scope reviewer",
+    "reviewed_on": "2026-06-01",
+    "review_status": "confirmed",
+    "valid_from": "2026-06-01",
+    "valid_until": "2026-06-30"
+  },
+  {
+    "kind": "catalogue_population",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "scope_basis": "Fictional full selected inventory",
+    "item_count": 1
+  },
+  {
+    "kind": "card_data_path",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "path": "Fictional token gateway",
+    "system": "Fictional payment gateway",
+    "relation": "can_affect",
+    "tokenised": "yes"
+  },
+  {
+    "kind": "card_scope_review",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "path": "Fictional token gateway",
+    "system": "Fictional payment gateway",
+    "scope_status": "included",
+    "exclusion_basis": "none",
+    "impact_review": "confirmed",
+    "criteria_ref": "Fictional selected professional criteria",
+    "reviewed_by": "Fictional professional",
+    "reviewed_on": "2026-06-01"
+  }
+]

@@ -1,0 +1,31 @@
+__pycache__/
+*.pyc
+/var/
+/.venv/
+
+# Local credentials and runtime data
+.env
+.env.*
+!.env.example
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+*.log
+*.pem
+*.key
+.pytest_cache/
+.coverage
+htmlcov/
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store
+
+# Local research working copies and duplicate export
+/research/library/tmp*
+# Third-party HTML embeds a token flagged by GitHub push protection.
+# Keep local original/provenance intact; do not distribute its bytes in Git.
+/research/library/Web-pages/T04_informative-reference-catalogue_e19642.html
+/research/Nigeria-fintech-compliance-library.zip
+/AI_Compliance_Startup_Product_and_Execution_Strategy_Updated.docx

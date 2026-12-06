@@ -1,0 +1,71 @@
+[
+  {
+    "kind": "catalogue_scope",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "actor": "daop",
+    "authority": "SEC",
+    "owner": "Fictional owner",
+    "scope_basis": "Fictional reviewed boundary",
+    "reviewed_by": "Fictional scope reviewer",
+    "reviewed_on": "2026-06-01",
+    "review_status": "confirmed",
+    "valid_from": "2026-06-01",
+    "valid_until": "2026-06-30"
+  },
+  {
+    "kind": "catalogue_population",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "scope_basis": "Fictional full selected inventory",
+    "item_count": 1
+  },
+  {
+    "kind": "asset_platform_risk",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "platform": "Fictional DAOP",
+    "service_role": "daop",
+    "risk": "R1",
+    "threat": "Fictional unauthorised change",
+    "owner": "Fictional lead"
+  },
+  {
+    "kind": "platform_risk_assessment",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "platform": "Fictional DAOP",
+    "risk": "R1",
+    "reviewed_by": "Fictional assessor",
+    "reviewed_on": "2026-06-10",
+    "mitigation_ref": "FICTIONAL-CONTROL",
+    "result": "supported"
+  },
+  {
+    "kind": "platform_risk_monitor",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "platform": "Fictional DAOP",
+    "risk": "R1",
+    "detection_ref": "FICTIONAL-DETECTION",
+    "detected_at": "2026-06-11T09:00:00+01:00",
+    "reviewed_at": "2026-06-12T09:00:00+01:00",
+    "reviewer": "Fictional analyst",
+    "outcome": "mitigated",
+    "mitigation_ref": "FICTIONAL-CONTROL",
+    "verification_ref": "FICTIONAL-CHECK"
+  }
+]

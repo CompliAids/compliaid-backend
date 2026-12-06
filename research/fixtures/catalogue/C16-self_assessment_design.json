@@ -1,0 +1,61 @@
+[
+  {
+    "kind": "catalogue_scope",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "actor": "bank",
+    "authority": "CBN",
+    "owner": "Fictional owner",
+    "scope_basis": "Fictional reviewed boundary",
+    "reviewed_by": "Fictional scope reviewer",
+    "reviewed_on": "2026-06-01",
+    "review_status": "confirmed",
+    "valid_from": "2026-06-01",
+    "valid_until": "2026-06-30"
+  },
+  {
+    "kind": "catalogue_population",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "scope_basis": "Fictional full selected inventory",
+    "item_count": 1
+  },
+  {
+    "kind": "regulatory_request",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "authority": "CBN",
+    "addressee": "Fictional Catalogue Ltd",
+    "period_start": "2026-06-01",
+    "period_end": "2026-06-30",
+    "questionnaire_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "request_ref": "FICTIONAL-REQUEST",
+    "requested_at": "2026-06-01T09:00:00+01:00",
+    "due_at": "2026-06-19T17:00:00+01:00",
+    "deadline_review": "confirmed",
+    "deadline_basis": "Fictional reviewed request, not a statutory date"
+  },
+  {
+    "kind": "self_assessment_review",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "authority": "CBN",
+    "period_start": "2026-06-01",
+    "period_end": "2026-06-30",
+    "questionnaire_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "payload_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+    "evidence_index_ref": "FICTIONAL-INDEX",
+    "approved_by": "Fictional signatory",
+    "approved_at": "2026-06-17T09:00:00+01:00"
+  }
+]

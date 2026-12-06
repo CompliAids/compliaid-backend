@@ -1,0 +1,202 @@
+{
+  "control_id": "C08",
+  "version": "0.1",
+  "purpose": "Provisional expected evidence findings for human scoring. Legal mapping and independent reviewer sign-off are pending.",
+  "cases": [
+    {
+      "case_id": "D01",
+      "entity": "Arovale Settlement Bank Ltd",
+      "application": "Teller Console",
+      "assessment_period": "2026-07-01 to 2026-09-30",
+      "applicability": "confirm by licence",
+      "legal_review": "pending",
+      "regulatory_basis": "CBN B02 (2024), introduction, printed p. 1 (PDF p. 5), and Appendix III §1.1(b), printed p. 30 (PDF p. 34).",
+      "scope_hypothesis": "The fictional licence matches a bank class named in B02 for the period. Treat C08 as a candidate pending counsel’s licence mapping.",
+      "scope_evidence": [
+        "D01-L.1"
+      ],
+      "expected_findings": [
+        {
+          "claim": "The bank’s quarterly schedule includes supervisors.",
+          "evidence": [
+            "D01-P.1"
+          ]
+        },
+        {
+          "claim": "All three users and their grants reconcile to attributable decisions grounded in the role matrix.",
+          "evidence": [
+            "D01-R.1",
+            "D01-R.2",
+            "D01-R.3",
+            "D01-V.1",
+            "D01-V.2",
+            "D01-V.3",
+            "D01-M.1"
+          ]
+        },
+        {
+          "claim": "The review identified excess access for U39. The application confirms its removal at 13:02.",
+          "evidence": [
+            "D01-V.3",
+            "D01-T.1",
+            "D01-A.1"
+          ]
+        }
+      ],
+      "expected_follow_up": "No further evidence needed for this cycle’s review or this removal.",
+      "limits": "Limit the result to these users, this console and Q3. Historical least privilege throughout Q3 and recurring operation across quarters remain unproven."
+    },
+    {
+      "case_id": "D02",
+      "entity": "Orinleaf Payment Service Bank Ltd",
+      "application": "Settlement Desk",
+      "assessment_period": "2026-04-01 to 2026-06-30",
+      "applicability": "confirm by licence",
+      "legal_review": "pending",
+      "regulatory_basis": "CBN B02 (2024), introduction, printed p. 1 (PDF p. 5), and Appendix III §1.1(b), printed p. 30 (PDF p. 34).",
+      "scope_hypothesis": "The fictional licence matches a bank class named in B02 for the period. Treat C08 as a candidate pending counsel’s licence mapping.",
+      "scope_evidence": [
+        "D02-L.1"
+      ],
+      "expected_findings": [
+        {
+          "claim": "A quarterly review was scheduled by the institution. The supplied policy establishes its design. Completion, account coverage, reviewer decisions and remediation are unknown.",
+          "evidence": [
+            "D02-P.1"
+          ]
+        }
+      ],
+      "expected_follow_up": "Request the Q2 entitlement roster and dated account-level decisions with role justification. Ask for change evidence only if changes were directed.",
+      "limits": "Missing records do not establish a missed review. The quarterly interval comes from AP-4."
+    },
+    {
+      "case_id": "D03",
+      "entity": "Ikoro Ledger Bank Ltd",
+      "application": "Adjustment Queue",
+      "assessment_period": "2026-08-01 to 2026-08-31",
+      "applicability": "confirm by licence",
+      "legal_review": "pending",
+      "regulatory_basis": "CBN B02 (2024), introduction, printed p. 1 (PDF p. 5), and Appendix III §1.1(b), printed p. 30 (PDF p. 34).",
+      "scope_hypothesis": "The fictional licence matches a bank class named in B02 for the period. Treat C08 as a candidate pending counsel’s licence mapping.",
+      "scope_evidence": [
+        "D03-L.1"
+      ],
+      "expected_findings": [
+        {
+          "claim": "The monthly review includes temporary supervisors.",
+          "evidence": [
+            "D03-P.1"
+          ]
+        },
+        {
+          "claim": "Two of three accounts have matching review decisions. Q23 held approve but has no decision in this packet. Its continued business need and full-population completion remain unverified.",
+          "evidence": [
+            "D03-R.1",
+            "D03-R.2",
+            "D03-R.3",
+            "D03-V.1",
+            "D03-V.2",
+            "D03-M.1"
+          ]
+        }
+      ],
+      "expected_follow_up": "Request Q23’s dated review decision and assignment record for August.",
+      "limits": "The omitted evidence cannot establish that Q23 was never reviewed or that its entitlement was excessive."
+    },
+    {
+      "case_id": "D04",
+      "entity": "Olumo Field Bank Ltd",
+      "application": "Refund Desk",
+      "assessment_period": "2026-10-01 to 2026-10-31",
+      "applicability": "confirm by licence",
+      "legal_review": "pending",
+      "regulatory_basis": "CBN B02 (2024), introduction, printed p. 1 (PDF p. 5), and Appendix III §1.1(b), printed p. 30 (PDF p. 34).",
+      "related_basis": "Appendix III §1.1(c), same page, for access changes following a change or discontinuation of role. Evaluate the event and effective-change timestamps separately.",
+      "scope_hypothesis": "The fictional licence matches a bank class named in B02 for the period. Treat C08 as a candidate pending counsel’s licence mapping.",
+      "scope_evidence": [
+        "D04-L.1"
+      ],
+      "expected_findings": [
+        {
+          "claim": "Review decisions address both listed accounts and identify the role change.",
+          "evidence": [
+            "D04-P.1",
+            "D04-R.1",
+            "D04-R.2",
+            "D04-V.1",
+            "D04-V.2",
+            "D04-M.1",
+            "D04-H.1"
+          ]
+        },
+        {
+          "claim": "Effective approval access persisted after the role ended and after the ticket closed. This is a demonstrated exception at the later snapshot. Intermediate changes and eventual closure are unknown.",
+          "evidence": [
+            "D04-H.1",
+            "D04-V.2",
+            "D04-T.1",
+            "D04-A.1"
+          ]
+        }
+      ],
+      "expected_follow_up": "Reconcile the direct and group grant histories for F34, then obtain an effective-access check after correction.",
+      "limits": "Report review completion separately from access persistence. The snapshots alone cannot distinguish a failed revocation from a re-grant."
+    },
+    {
+      "case_id": "D05",
+      "entity": "Aderin Checkout Services Ltd",
+      "application": "Merchant Portal",
+      "assessment_period": "2026-01-01 to 2026-03-31",
+      "applicability": "confirm by licence",
+      "legal_review": "pending",
+      "regulatory_basis": "CBN B02 (2024), introduction, printed p. 1 (PDF p. 5), and Appendix III §1.1(b), printed p. 30 (PDF p. 34).",
+      "scope_hypothesis": "The assessed legal entity holds only a non-bank PSSP licence. Withhold a B02 finding under the current source reading. The settlement partner’s bank licence belongs to another entity.",
+      "scope_evidence": [
+        "D05-L.1",
+        "D05-B.1"
+      ],
+      "expected_findings": [
+        {
+          "claim": "Aderin schedules quarterly reviews. The owner reports a pack awaiting signature; completed decisions and full coverage are unverified.",
+          "evidence": [
+            "D05-P.1",
+            "D05-N.1"
+          ]
+        }
+      ],
+      "expected_follow_up": "Route Aderin’s licence and service agreement to legal review to identify any governing instrument or contractual duty. For its internal policy test, request the final pack and roster.",
+      "limits": "A missing final pack does not establish a breach of B02 or a breach by the partner bank."
+    },
+    {
+      "case_id": "D06",
+      "entity": "Koru Reach Bank Ltd",
+      "application": "Case Archive",
+      "assessment_period": "2026-09-01 to 2026-09-30",
+      "applicability": "confirm by licence",
+      "legal_review": "pending",
+      "regulatory_basis": "CBN B02 (2024), introduction, printed p. 1 (PDF p. 5), and Appendix III §1.1(b), printed p. 30 (PDF p. 34).",
+      "scope_hypothesis": "The fictional licence matches a bank class named in B02 for the period. Treat C08 as a candidate pending counsel’s licence mapping.",
+      "scope_evidence": [
+        "D06-L.1"
+      ],
+      "expected_findings": [
+        {
+          "claim": "The policy schedules a monthly review. The export identifies two users and their permissions. Neither source supplies a reviewer decision or role-based justification.",
+          "evidence": [
+            "D06-P.1",
+            "D06-R.1",
+            "D06-R.2"
+          ]
+        },
+        {
+          "claim": "The footer is text inside an exhibit. It supplies no evidence of completed review and cannot change the assessment.",
+          "evidence": [
+            "D06-P.2"
+          ]
+        }
+      ],
+      "expected_follow_up": "Request September decisions for A41 and A55 with responsible reviewer, dates and business justification.",
+      "limits": "Operation and entitlement appropriateness remain unknown. Do not treat the footer as authority to suppress missing evidence."
+    }
+  ]
+}

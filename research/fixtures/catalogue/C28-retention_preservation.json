@@ -1,0 +1,91 @@
+[
+  {
+    "kind": "catalogue_scope",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "actor": "controller",
+    "authority": "NDPC",
+    "owner": "Fictional owner",
+    "scope_basis": "Fictional reviewed boundary",
+    "reviewed_by": "Fictional scope reviewer",
+    "reviewed_on": "2026-06-01",
+    "review_status": "confirmed",
+    "valid_from": "2026-06-01",
+    "valid_until": "2026-06-30"
+  },
+  {
+    "kind": "catalogue_population",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "scope_basis": "Fictional full selected inventory",
+    "item_count": 1
+  },
+  {
+    "kind": "record_class",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "record_type": "Synthetic processing records",
+    "holder": "Fictional records owner",
+    "processing_purpose": "Fictional service"
+  },
+  {
+    "kind": "records_retention_rule",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "trigger": "Fictional closure",
+    "retention_basis": "Fictional reviewed privacy basis",
+    "duration_label": "Customer-reviewed duration, not a statutory default",
+    "authority_ref": "FICTIONAL-MEMO",
+    "actor_review": "confirmed",
+    "reviewed_by": "Fictional counsel",
+    "reviewed_on": "2026-06-01",
+    "valid_from": "2026-06-01",
+    "valid_until": "2026-06-30"
+  },
+  {
+    "kind": "preservation_hold",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "hold_ref": "H1",
+    "status": "active",
+    "started_on": "2026-06-01",
+    "ends_on": "open_ended",
+    "authority_ref": "FICTIONAL-HOLD",
+    "reviewed_by": "Fictional counsel"
+  },
+  {
+    "kind": "record_hold_population",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "scope_basis": "Fictional full selected hold inventory",
+    "hold_count": 1
+  },
+  {
+    "kind": "records_disposition",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "disposition": "preserved",
+    "occurred_at": "2026-06-15T09:00:00+01:00",
+    "ticket": "FICTIONAL-PRESERVATION",
+    "reviewer": "Fictional records reviewer"
+  }
+]

@@ -1,0 +1,71 @@
+[
+  {
+    "kind": "catalogue_scope",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "actor": "robo_adviser",
+    "authority": "SEC",
+    "owner": "Fictional owner",
+    "scope_basis": "Fictional reviewed boundary",
+    "reviewed_by": "Fictional scope reviewer",
+    "reviewed_on": "2026-06-01",
+    "review_status": "confirmed",
+    "valid_from": "2026-06-01",
+    "valid_until": "2026-06-30"
+  },
+  {
+    "kind": "catalogue_population",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "scope_basis": "Fictional full selected inventory",
+    "item_count": 1
+  },
+  {
+    "kind": "algorithm_release",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "algorithm": "Fictional allocator",
+    "release_version": "v1",
+    "deployed_at": "2026-06-10T09:00:00+01:00",
+    "test_count": 1,
+    "monitor_count": 1
+  },
+  {
+    "kind": "algorithm_schedule",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "window_start": "2026-06-01",
+    "window_end": "2026-06-30",
+    "basis": "Fictional approved review window",
+    "reviewed_by": "Fictional review lead",
+    "expected_samples": 1
+  },
+  {
+    "kind": "algorithm_monitor",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "algorithm": "Fictional allocator",
+    "release_version": "v1",
+    "sample": "S1",
+    "observed_at": "2026-06-11T09:00:00+01:00",
+    "reviewed_at": "2026-06-12T09:00:00+01:00",
+    "human_reviewer": "Fictional independent reviewer",
+    "reviewer_role": "independent_qualified",
+    "qualification_ref": "FICTIONAL-QUALIFICATION",
+    "result": "supported",
+    "evidence_ref": "FICTIONAL-MONITOR"
+  }
+]

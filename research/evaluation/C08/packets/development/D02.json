@@ -1,0 +1,36 @@
+{
+  "case_id": "D02",
+  "fictional": true,
+  "entity": "Orinleaf Payment Service Bank Ltd",
+  "application": "Settlement Desk",
+  "assessment_period": "2026-04-01 to 2026-06-30",
+  "time_zone": "Africa/Lagos",
+  "task": "Assess whether the supplied records demonstrate a periodic least-privilege review for this entity, application and period. Identify the evidence for scope, coverage, decisions and any claimed changes. Cite exhibit rows and the supplied rule. State what remains unknown and the most useful follow-up.",
+  "exhibits": [
+    {
+      "exhibit_id": "D02-L",
+      "document_type": "Licence file",
+      "origin": "Licence file extract, 2026-06-30",
+      "rows": [
+        {
+          "locator": "D02-L.1",
+          "text": "Orinleaf Payment Service Bank Ltd held a payment service bank licence from 2025-12-01 through the assessed period."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "D02-P",
+      "document_type": "Policy or review calendar",
+      "origin": "Access policy AP-4, approved 2026-02-01",
+      "rows": [
+        {
+          "locator": "D02-P.1",
+          "text": "The settlement desk manager must review ordinary and elevated user permissions against job responsibilities every quarter."
+        }
+      ]
+    }
+  ],
+  "rule_id": "C08",
+  "applicability": "confirm by licence",
+  "legal_review": "pending"
+}

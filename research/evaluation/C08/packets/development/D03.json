@@ -1,0 +1,81 @@
+{
+  "case_id": "D03",
+  "fictional": true,
+  "entity": "Ikoro Ledger Bank Ltd",
+  "application": "Adjustment Queue",
+  "assessment_period": "2026-08-01 to 2026-08-31",
+  "time_zone": "Africa/Lagos",
+  "task": "Assess whether the supplied records demonstrate a periodic least-privilege review for this entity, application and period. Identify the evidence for scope, coverage, decisions and any claimed changes. Cite exhibit rows and the supplied rule. State what remains unknown and the most useful follow-up.",
+  "exhibits": [
+    {
+      "exhibit_id": "D03-L",
+      "document_type": "Licence file",
+      "origin": "Entity licence schedule, dated 2026-08-31",
+      "rows": [
+        {
+          "locator": "D03-L.1",
+          "text": "Ikoro Ledger Bank Ltd · merchant bank · authorised throughout 2026."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "D03-P",
+      "document_type": "Policy or review calendar",
+      "origin": "Queue access schedule v2, effective 2026-07-01",
+      "rows": [
+        {
+          "locator": "D03-P.1",
+          "text": "Every month the owner reviews every named account, including temporary supervisors."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "D03-R",
+      "document_type": "Application entitlement export",
+      "origin": "Production queue export at 2026-08-26 09:00, full population",
+      "rows": [
+        {
+          "locator": "D03-R.1",
+          "text": "Q12 · processor · create"
+        },
+        {
+          "locator": "D03-R.2",
+          "text": "Q18 · supervisor · approve"
+        },
+        {
+          "locator": "D03-R.3",
+          "text": "Q23 · temporary supervisor · approve"
+        }
+      ]
+    },
+    {
+      "exhibit_id": "D03-M",
+      "document_type": "Approved role permissions",
+      "origin": "Role catalogue, 2026-08-01",
+      "rows": [
+        {
+          "locator": "D03-M.1",
+          "text": "Processors may create adjustments. Supervisors may approve during their assignments."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "D03-V",
+      "document_type": "Access review record",
+      "origin": "Queue owner R08, August review, 2026-08-26 11:00",
+      "rows": [
+        {
+          "locator": "D03-V.1",
+          "text": "Q12 · retain create for processing."
+        },
+        {
+          "locator": "D03-V.2",
+          "text": "Q18 · retain approve for supervisory duties."
+        }
+      ]
+    }
+  ],
+  "rule_id": "C08",
+  "applicability": "confirm by licence",
+  "legal_review": "pending"
+}

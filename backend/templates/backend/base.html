@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}Evidence assessments{% endblock %}</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f8f5;color:#18332b;font:16px/1.55 Inter,system-ui,sans-serif}
+main{max-width:1060px;margin:auto;padding:28px clamp(16px,4vw,48px) 64px}header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;border-bottom:1px solid #bccdc2;padding-bottom:20px}
+a{color:#176348;text-underline-offset:3px}h1{font:clamp(30px,5vw,44px)/1.15 Georgia,serif;margin:32px 0 12px}h2{font-size:22px;margin:26px 0 12px}h3{font-size:17px}
+section,.card{background:white;border:1px solid #ced9d0;border-radius:8px;padding:22px;margin:20px 0}
+label{display:block;font-weight:600;margin-top:12px}input,textarea,button{font:inherit;max-width:100%}input:not([type=checkbox]),textarea{display:block;width:100%;padding:10px;border:1px solid #788d81;border-radius:4px}
+input[type=checkbox]{width:18px;height:18px;vertical-align:middle}input[type=file]{padding:12px}textarea{min-height:190px;font-family:Consolas,monospace;font-size:14px}
+button,.button{display:inline-block;border:0;border-radius:4px;padding:12px 20px;background:#215b43;color:white;cursor:pointer;text-decoration:none;margin-top:18px;min-height:44px}
+:focus-visible{outline:3px solid #b37519;outline-offset:3px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}.error,.errorlist{color:#9c2525}.error{padding:14px;background:#fff0ee}
+pre,blockquote{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f5f0;padding:16px;margin:12px 0}small,.muted{color:#50665c}.status{text-transform:capitalize;font-weight:600}li{margin:8px 0}summary{cursor:pointer;padding:8px 0}
+@media(max-width:650px){.grid{grid-template-columns:1fr}section,.card{padding:16px}} 
+</style></head><body><main><header><a href="/">Compliance workspace</a><nav><a href="/">Assessments</a> &nbsp; <a href="/library">Regulatory library</a></nav></header>
+{% block content %}{% endblock %}</main></body></html>

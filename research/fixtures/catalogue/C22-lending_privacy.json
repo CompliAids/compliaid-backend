@@ -1,0 +1,54 @@
+[
+  {
+    "kind": "catalogue_scope",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "actor": "lender",
+    "authority": "FCCPC",
+    "owner": "Fictional owner",
+    "scope_basis": "Fictional reviewed boundary",
+    "reviewed_by": "Fictional scope reviewer",
+    "reviewed_on": "2026-06-01",
+    "review_status": "confirmed",
+    "valid_from": "2026-06-01",
+    "valid_until": "2026-06-30"
+  },
+  {
+    "kind": "catalogue_population",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "scope_basis": "Fictional full selected inventory",
+    "item_count": 1
+  },
+  {
+    "kind": "lending_service",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "channel": "Fictional lending app",
+    "processing_scope": "Synthetic borrower data",
+    "covered_role": "lender"
+  },
+  {
+    "kind": "lending_privacy_review",
+    "at": "2026-06-20T18:00:00+01:00",
+    "entity": "Fictional Catalogue Ltd",
+    "application": "Fictional service",
+    "environment": "test",
+    "item": "I1",
+    "processing_scope": "Synthetic borrower data",
+    "data_map_ref": "FICTIONAL-MAP",
+    "privacy_notice_ref": "FICTIONAL-NOTICE",
+    "minimisation_ref": "FICTIONAL-MINIMISATION",
+    "security_ref": "FICTIONAL-SECURITY",
+    "reviewed_by": "Fictional reviewer",
+    "reviewed_on": "2026-06-01",
+    "result": "supported"
+  }
+]

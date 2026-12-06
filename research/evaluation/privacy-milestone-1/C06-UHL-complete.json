@@ -1,0 +1,39 @@
+[
+  {
+    "entity": "Fictional Privacy Company Ltd",
+    "application": "Organisation privacy governance",
+    "environment": "organisation",
+    "kind": "privacy_entity",
+    "at": "2026-01-01T09:00:00+01:00",
+    "registered_name": "Fictional Privacy Company Ltd",
+    "established_on": "2024-01-10",
+    "business_started_on": "2024-03-20"
+  },
+  {
+    "entity": "Fictional Privacy Company Ltd",
+    "application": "Organisation privacy governance",
+    "environment": "organisation",
+    "kind": "privacy_classification",
+    "at": "2026-12-01T09:00:00+01:00",
+    "tier": "UHL",
+    "role": "controller",
+    "rationale": "Fictional documented designation, pending legal review",
+    "valid_from": "2026-01-01",
+    "valid_until": "2026-12-31"
+  },
+  {
+    "entity": "Fictional Privacy Company Ltd",
+    "application": "Organisation privacy governance",
+    "environment": "organisation",
+    "kind": "registration_receipt",
+    "at": "2025-10-01T09:00:00+01:00",
+    "registered_name": "Fictional Privacy Company Ltd",
+    "tier": "UHL",
+    "registration_id": "TEST-NDPC-001",
+    "receipt_type": "initial",
+    "valid_from": "2025-10-01",
+    "valid_until": "not_stated",
+    "status": "acknowledged",
+    "authority": "NDPC"
+  }
+]

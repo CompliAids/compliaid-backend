@@ -1,0 +1,12 @@
+fictional	entity	application	environment	kind	at	origin	class	cadence	pair_count	account	permission	action	reason	reviewer	state
+TRUE	Orinleaf Payment Service Bank Ltd	Settlement Desk	production	licence	2026-06-30T09:00:00+01:00	Fictional licence register attestation covering 1 April to 30 June 2026	payment service bank								
+TRUE	Orinleaf Payment Service Bank Ltd	Settlement Desk	production	schedule	2026-06-30T09:00:00+01:00	Fictional AP-4 effective 1 April 2026; quarterly review for Q2		quarterly							
+TRUE	Orinleaf Payment Service Bank Ltd	Settlement Desk	production	full_roster	2026-06-25T08:00:00+01:00	Full production entitlement export; all named accounts and grants			3						
+TRUE	Orinleaf Payment Service Bank Ltd	Settlement Desk	production	grant	2026-06-25T08:00:00+01:00	Full production entitlement export				U101	inquiry				
+TRUE	Orinleaf Payment Service Bank Ltd	Settlement Desk	production	grant	2026-06-25T08:00:00+01:00	Full production entitlement export				U202	inquiry				
+TRUE	Orinleaf Payment Service Bank Ltd	Settlement Desk	production	grant	2026-06-25T08:00:00+01:00	Full production entitlement export				U202	approve_refund				
+TRUE	Orinleaf Payment Service Bank Ltd	Settlement Desk	production	decision	2026-06-25T11:00:00+01:00	Signed Q2 review by application owner R01; covers every exported account and permission				U101	inquiry	retain	Cashier assignment requires balance inquiry; matches approved cashier role matrix.	R01	
+TRUE	Orinleaf Payment Service Bank Ltd	Settlement Desk	production	decision	2026-06-25T11:00:00+01:00	Signed Q2 review by application owner R01; covers every exported account and permission				U202	inquiry	retain	Relief cashier assignment requires balance inquiry; matches approved relief cashier role matrix.	R01	
+TRUE	Orinleaf Payment Service Bank Ltd	Settlement Desk	production	decision	2026-06-25T11:00:00+01:00	Signed Q2 review by application owner R01; covers every exported account and permission				U202	approve_refund	remove	Relief cashier has no refund approval responsibility; approve_refund exceeds the approved role matrix.	R01	
+TRUE	Orinleaf Payment Service Bank Ltd	Settlement Desk	production	ticket_closed	2026-06-25T13:00:00+01:00	Change ticket CH-71 closed after requested removal				U202	approve_refund				
+TRUE	Orinleaf Payment Service Bank Ltd	Settlement Desk	production	effective_state	2026-06-25T13:02:00+01:00	Production effective-access check after CH-71; checks direct and group grants				U202	approve_refund				absent

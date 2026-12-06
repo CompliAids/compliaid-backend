@@ -1,0 +1,24 @@
+{% extends "backend/base.html" %}
+{% block content %}
+<h1>Review extracted facts</h1>
+<p>{{ case.entity }} · {{ case.application }} · {{ case.environment }}<br>{{ case.start }} to {{ case.end }}</p>
+{% if error %}<p role="alert" class="error">{{ error }}</p>{% endif %}
+{% if draft %}
+{% for document in draft.documents %}<section><h2>{{ document.filename }}</h2><p>Version {{ document.seq }} · {{ document.status }} · {{ document.row_count }} extracted rows or pages</p>
+<details><summary>Read extracted evidence</summary>{% for row in document.preview %}<h3>{{ row.locator }}</h3><pre>{{ row.excerpt }}{% if row.truncated %}…{% endif %}</pre>{% endfor %}
+<a href="{{ document.rows_url }}" target="_blank" rel="noopener">Read all extracted text</a></details></section>{% endfor %}
+{% for issue in draft.import_issues %}<p class="error">{{ issue.locator }} {{ issue.issue }}</p>{% endfor %}
+<form method="post">{% csrf_token %}<input type="hidden" name="review" value="{{ review_token }}">
+{% for entry in entries %}<section><h2>Proposed {{ entry.proposal.fact.kind }}</h2>
+<p>Source {{ entry.proposal.citation.locator }} · {{ entry.proposal.method }}</p>
+<blockquote>{{ entry.proposal.citation.excerpt }}</blockquote>
+{% for cite in entry.proposal.supporting_citations %}<p>Supporting context · {{ cite.locator }}</p><blockquote>{{ cite.excerpt }}</blockquote>{% endfor %}
+<ul>{% for note in entry.proposal.uncertainty %}<li>{{ note }}</li>{% endfor %}</ul>
+<label for="fact-{{ entry.index }}">Fact values to confirm or correct</label><textarea id="fact-{{ entry.index }}" name="fact_{{ entry.index }}">{{ entry.value }}</textarea>
+<label><input type="checkbox" name="accept" value="{{ entry.index }}"> Include this fact in the assessment</label></section>
+{% empty %}<section><h2>No supported facts proposed</h2><p>Inspect the extracted evidence. You can run the check to see the outstanding evidence requests.</p></section>{% endfor %}
+<label><input type="checkbox" name="confirmed" required> I reviewed the selected facts, citations and scope.</label>
+<button type="submit">Confirm selected facts and run assessment</button></form>
+<section><h2>Rule to check</h2><p>C08 · {{ draft.rule_checked.source }} · Appendix III §1.1(b) · PDF page 34</p>
+<blockquote>{{ draft.rule_checked.passages.periodic_review.text }}</blockquote><p>Licence applicability is pending legal review.</p></section>
+{% endif %}{% endblock %}

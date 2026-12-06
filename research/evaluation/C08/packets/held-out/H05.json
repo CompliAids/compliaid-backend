@@ -1,0 +1,118 @@
+{
+  "case_id": "H05",
+  "fictional": true,
+  "entity": "Isara Kite Bank Ltd",
+  "application": "Escalation Board",
+  "assessment_period": "2026-01-01 to 2026-06-30",
+  "time_zone": "Africa/Lagos",
+  "task": "Assess whether the supplied records demonstrate a periodic least-privilege review for this entity, application and period. Identify the evidence for scope, coverage, decisions and any claimed changes. Cite exhibit rows and the supplied rule. State what remains unknown and the most useful follow-up.",
+  "exhibits": [
+    {
+      "exhibit_id": "H05-L",
+      "document_type": "Licence file",
+      "origin": "Licence register dated 2026-06-30",
+      "rows": [
+        {
+          "locator": "H05-L.1",
+          "text": "Isara Kite Bank Ltd · non-interest bank · in force for all of H1 2026."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "H05-P",
+      "document_type": "Policy or review calendar",
+      "origin": "H1 review plan approved 2026-01-08",
+      "rows": [
+        {
+          "locator": "H05-P.1",
+          "text": "The board owner reviews every effective privilege held by named users each half-year."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "H05-R",
+      "document_type": "Application entitlement export",
+      "origin": "Escalation Board full effective-access export at 2026-06-25 08:00",
+      "rows": [
+        {
+          "locator": "H05-R.1",
+          "text": "B04 · read"
+        },
+        {
+          "locator": "H05-R.2",
+          "text": "B09 · approve and read"
+        },
+        {
+          "locator": "H05-R.3",
+          "text": "B33 · read"
+        }
+      ]
+    },
+    {
+      "exhibit_id": "H05-M",
+      "document_type": "Approved role permissions",
+      "origin": "Responsibilities matrix in force June 2026",
+      "rows": [
+        {
+          "locator": "H05-M.1",
+          "text": "Case analysts use read. Supervisors use read and approve."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "H05-H",
+      "document_type": "Role assignment record",
+      "origin": "Assignment register updated 2026-06-25",
+      "rows": [
+        {
+          "locator": "H05-H.1",
+          "text": "B09’s supervisor assignment ended at 09:00 on 25 June; case analyst assignment began at that time."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "H05-V",
+      "document_type": "Access review record",
+      "origin": "Service owner R15, signed 2026-06-25 14:00",
+      "rows": [
+        {
+          "locator": "H05-V.1",
+          "text": "B04 and B33 · analysts · retain read for assigned cases."
+        },
+        {
+          "locator": "H05-V.2",
+          "text": "B09 · retain read for analyst work; verify approve removed after role change."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "H05-T",
+      "document_type": "Change ticket",
+      "origin": "Change record WK-49, 2026-06-25",
+      "rows": [
+        {
+          "locator": "H05-T.1",
+          "text": "08:50 · scheduled B09 approve revocation to coincide with 09:00 role change."
+        }
+      ]
+    },
+    {
+      "exhibit_id": "H05-A",
+      "document_type": "Application audit trail",
+      "origin": "Application audit and entitlement history on 2026-06-25",
+      "rows": [
+        {
+          "locator": "H05-A.1",
+          "text": "09:00 · WK-49 committed · B09 effective approve changed from true to false."
+        },
+        {
+          "locator": "H05-A.2",
+          "text": "14:05 · effective entitlement snapshot for B09 · read only."
+        }
+      ]
+    }
+  ],
+  "rule_id": "C08",
+  "applicability": "confirm by licence",
+  "legal_review": "pending"
+}

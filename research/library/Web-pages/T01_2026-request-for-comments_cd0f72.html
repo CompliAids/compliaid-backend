@@ -1,0 +1,1520 @@
+<!doctype html><!--[if lt IE 7]> <html class="no-js lt-ie9 lt-ie8 lt-ie7" lang="en-us" > <![endif]--><!--[if IE 7]>    <html class="no-js lt-ie9 lt-ie8" lang="en-us" >        <![endif]--><!--[if IE 8]>    <html class="no-js lt-ie9" lang="en-us" >               <![endif]--><!--[if gt IE 8]><!--><html class="no-js" lang="en-us"><!--<![endif]--><head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+    <meta name="author" content="Alicia Malone">
+    <meta name="description" content="From 3 June to 20 July, eligible PCI SSC stakeholders are invited to review and provide feedback on the draft PCI Data Security Standard (PCI DSS) v4.0.1 during a six-week request for comments (RFC) period. ">
+    <meta name="generator" content="HubSpot">
+    <title>Request for Comments: PCI Data Security Standard (PCI DSS) v4.0.1</title>
+    <link rel="shortcut icon" href="https://blog.pcisecuritystandards.org/hubfs/favicon-2.ico">
+    
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <script src="/hs/hsstatic/jquery-libs/static-1.1/jquery/jquery-1.7.1.js"></script>
+<script>hsjQuery = window['jQuery'];</script>
+    <meta property="og:description" content="From 3 June to 20 July, eligible PCI SSC stakeholders are invited to review and provide feedback on the draft PCI Data Security Standard (PCI DSS) v4.0.1 during a six-week request for comments (RFC) period. ">
+    <meta property="og:title" content="Request for Comments: PCI Data Security Standard (PCI DSS) v4.0.1">
+    <meta name="twitter:description" content="From 3 June to 20 July, eligible PCI SSC stakeholders are invited to review and provide feedback on the draft PCI Data Security Standard (PCI DSS) v4.0.1 during a six-week request for comments (RFC) period. ">
+    <meta name="twitter:title" content="Request for Comments: PCI Data Security Standard (PCI DSS) v4.0.1">
+
+    
+
+    
+    <style>
+a.cta_button{-moz-box-sizing:content-box !important;-webkit-box-sizing:content-box !important;box-sizing:content-box !important;vertical-align:middle}.hs-breadcrumb-menu{list-style-type:none;margin:0px 0px 0px 0px;padding:0px 0px 0px 0px}.hs-breadcrumb-menu-item{float:left;padding:10px 0px 10px 10px}.hs-breadcrumb-menu-divider:before{content:'›';padding-left:10px}.hs-featured-image-link{border:0}.hs-featured-image{float:right;margin:0 0 20px 20px;max-width:50%}@media (max-width: 568px){.hs-featured-image{float:none;margin:0;width:100%;max-width:100%}}.hs-screen-reader-text{clip:rect(1px, 1px, 1px, 1px);height:1px;overflow:hidden;position:absolute !important;width:1px}
+</style>
+
+<link rel="stylesheet" href="https://blog.pcisecuritystandards.org/hubfs/hub_generated/template_assets/1/93800271394/1741260676066/template_mega-menu.min.css">
+<link rel="stylesheet" href="https://blog.pcisecuritystandards.org/hubfs/hub_generated/module_assets/1/93792675593/1755866376997/module_Global_Header_-_2023.min.css">
+<link rel="stylesheet" href="/hs/hsstatic/AsyncSupport/static-1.501/sass/comments_listing_asset.css">
+<link rel="stylesheet" href="https://blog.pcisecuritystandards.org/hubfs/hub_generated/module_assets/1/93793393945/1755875540906/module_Global_Footer_-_2023.min.css">
+    
+
+    
+<!--  Added by GoogleAnalytics integration -->
+<script>
+var _hsp = window._hsp = window._hsp || [];
+_hsp.push(['addPrivacyConsentListener', function(consent) { if (consent.allowed || (consent.categories && consent.categories.analytics)) {
+  (function(i,s,o,g,r,a,m){i['GoogleAnalyticsObject']=r;i[r]=i[r]||function(){
+  (i[r].q=i[r].q||[]).push(arguments)},i[r].l=1*new Date();a=s.createElement(o),
+  m=s.getElementsByTagName(o)[0];a.async=1;a.src=g;m.parentNode.insertBefore(a,m)
+})(window,document,'script','//www.google-analytics.com/analytics.js','ga');
+  ga('create','UA-6219923-9','auto');
+  ga('send','pageview');
+}}]);
+</script>
+
+<!-- /Added by GoogleAnalytics integration -->
+
+
+
+<meta property="og:image" content="https://blog.pcisecuritystandards.org/hubfs/RFC-dss-blog@2x.jpg">
+<meta property="og:image:width" content="1600">
+<meta property="og:image:height" content="888">
+
+<meta name="twitter:image" content="https://blog.pcisecuritystandards.org/hubfs/RFC-dss-blog@2x.jpg">
+
+
+<meta property="og:url" content="https://blog.pcisecuritystandards.org/request-for-comments-pci-data-security-standard-pci-dss-v4.0.1">
+<meta name="twitter:card" content="summary_large_image">
+
+<link rel="canonical" href="https://blog.pcisecuritystandards.org/request-for-comments-pci-data-security-standard-pci-dss-v4.0.1">
+
+<meta property="og:type" content="article">
+<link rel="alternate" type="application/rss+xml" href="https://blog.pcisecuritystandards.org/rss.xml">
+<meta name="twitter:domain" content="blog.pcisecuritystandards.org">
+<meta name="twitter:site" content="@PCISSC">
+<script src="//platform.linkedin.com/in.js" type="text/javascript">
+    lang: en_US
+</script>
+
+<meta http-equiv="content-language" content="en-us">
+<link rel="stylesheet" href="//7052064.fs1.hubspotusercontent-na1.net/hubfs/7052064/hub_generated/template_assets/DEFAULT_ASSET/1783348970918/template_layout.min.css">
+
+
+<link rel="stylesheet" href="https://blog.pcisecuritystandards.org/hubfs/hub_generated/template_assets/1/3476734101/1741260676731/template_style_design_2015.css">
+<link rel="stylesheet" href="https://blog.pcisecuritystandards.org/hubfs/hub_generated/template_assets/1/94162429510/1741260675411/template_font-awesome.min.css">
+
+
+    <script type="text/javascript" src="https://blog.pcisecuritystandards.org/hubfs/hub_generated/template_assets/1/3476734136/1741260680853/template_scripts_design_2015.min.js"></script>
+    
+
+</head>
+<body class="blog-page post-details-page elementor-kit-16965   hs-content-id-213126231824 hs-blog-post hs-content-path-request-for-comments-pci-data-security-standard-pc hs-content-name-request-for-comments-pci-data-security-standard-pc hs-blog-name-pci-perspectives hs-blog-id-727003973" style="">
+    <div class="header-container-wrapper">
+    <div class="header-container container-fluid">
+
+<div class="row-fluid-wrapper row-depth-1 row-number-1 ">
+<div class="row-fluid ">
+<div class="span12 widget-span widget-type-custom_widget " style="" data-widget-type="custom_widget" data-x="0" data-w="12">
+<div id="hs_cos_wrapper_module_1670247072819241" class="hs_cos_wrapper hs_cos_wrapper_widget hs_cos_wrapper_type_module" style="" data-hs-cos-general-type="widget" data-hs-cos-type="module">
+
+
+
+<header class="global-header">
+  <div class="wrapper">
+    <div class="top-bar">
+      <div class="quick-links">
+        
+        <a class="quick-link" href="https://www.pcisecuritystandards.org/contact_us/">Contact Us</a>
+        
+        <a class="quick-link" href="https://programs.pcissc.org/">Log In</a>
+        
+        <a class="quick-link" href="https://www.pcisecuritystandards.org/faqs">FAQs</a>
+        
+      </div>
+      <div class="social-links">
+        
+        <a class="social-link" href="https://twitter.com/PCISSC">
+          <svg version="1.0" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 512 512" aria-hidden="true"><g id="X Twitter1_layer"><path d="M389.2 48h70.6L305.6 224.2 487 464H345L233.7 318.6 106.5 464H35.8L200.7 275.5 26.8 48H172.4L272.9 180.9 389.2 48zM364.4 421.8h39.1L151.1 88h-42L364.4 421.8z" /></g></svg>
+        </a>
+        
+        <a class="social-link" href="https://www.linkedin.com/company/pcissc/">
+          <svg version="1.0" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 448 512" aria-hidden="true"><g id="LinkedIn In2_layer"><path d="M100.28 448H7.4V148.9h92.88zM53.79 108.1C24.09 108.1 0 83.5 0 53.8a53.79 53.79 0 0 1 107.58 0c0 29.7-24.1 54.3-53.79 54.3zM447.9 448h-92.68V302.4c0-34.7-.7-79.2-48.29-79.2-48.29 0-55.69 37.7-55.69 76.7V448h-92.78V148.9h89.08v40.8h1.3c12.4-23.5 42.69-48.3 87.88-48.3 94 0 111.28 61.9 111.28 142.3V448z" /></g></svg>
+        </a>
+        
+        <a class="social-link" href="https://www.instagram.com/pcissc/">
+          <svg version="1.0" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 448 512" aria-hidden="true"><g id="Instagram3_layer"><path d="M224.1 141c-63.6 0-114.9 51.3-114.9 114.9s51.3 114.9 114.9 114.9S339 319.5 339 255.9 287.7 141 224.1 141zm0 189.6c-41.1 0-74.7-33.5-74.7-74.7s33.5-74.7 74.7-74.7 74.7 33.5 74.7 74.7-33.6 74.7-74.7 74.7zm146.4-194.3c0 14.9-12 26.8-26.8 26.8-14.9 0-26.8-12-26.8-26.8s12-26.8 26.8-26.8 26.8 12 26.8 26.8zm76.1 27.2c-1.7-35.9-9.9-67.7-36.2-93.9-26.2-26.2-58-34.4-93.9-36.2-37-2.1-147.9-2.1-184.9 0-35.8 1.7-67.6 9.9-93.9 36.1s-34.4 58-36.2 93.9c-2.1 37-2.1 147.9 0 184.9 1.7 35.9 9.9 67.7 36.2 93.9s58 34.4 93.9 36.2c37 2.1 147.9 2.1 184.9 0 35.9-1.7 67.7-9.9 93.9-36.2 26.2-26.2 34.4-58 36.2-93.9 2.1-37 2.1-147.8 0-184.8zM398.8 388c-7.8 19.6-22.9 34.7-42.6 42.6-29.5 11.7-99.5 9-132.1 9s-102.7 2.6-132.1-9c-19.6-7.8-34.7-22.9-42.6-42.6-11.7-29.5-9-99.5-9-132.1s-2.6-102.7 9-132.1c7.8-19.6 22.9-34.7 42.6-42.6 29.5-11.7 99.5-9 132.1-9s102.7-2.6 132.1 9c19.6 7.8 34.7 22.9 42.6 42.6 11.7 29.5 9 99.5 9 132.1s2.7 102.7-9 132.1z" /></g></svg>
+        </a>
+        
+        <a class="social-link" href="https://www.youtube.com/channel/UC7cPVL_HdnX4ZEGdYJMjOew">
+          <svg version="1.0" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 576 512" aria-hidden="true"><g id="YouTube4_layer"><path d="M549.655 124.083c-6.281-23.65-24.787-42.276-48.284-48.597C458.781 64 288 64 288 64S117.22 64 74.629 75.486c-23.497 6.322-42.003 24.947-48.284 48.597-11.412 42.867-11.412 132.305-11.412 132.305s0 89.438 11.412 132.305c6.281 23.65 24.787 41.5 48.284 47.821C117.22 448 288 448 288 448s170.78 0 213.371-11.486c23.497-6.321 42.003-24.171 48.284-47.821 11.412-42.867 11.412-132.305 11.412-132.305s0-89.438-11.412-132.305zm-317.51 213.508V175.185l142.739 81.205-142.739 81.201z" /></g></svg>
+        </a>
+        
+        <a class="social-link" href="https://blog.pcisecuritystandards.org/">
+          <svg version="1.0" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 512 512" aria-hidden="true"><g id="Blog5_layer"><path d="M192 32c0 17.7 14.3 32 32 32c123.7 0 224 100.3 224 224c0 17.7 14.3 32 32 32s32-14.3 32-32C512 128.9 383.1 0 224 0c-17.7 0-32 14.3-32 32zm0 96c0 17.7 14.3 32 32 32c70.7 0 128 57.3 128 128c0 17.7 14.3 32 32 32s32-14.3 32-32c0-106-86-192-192-192c-17.7 0-32 14.3-32 32zM96 144c0-26.5-21.5-48-48-48S0 117.5 0 144V368c0 79.5 64.5 144 144 144s144-64.5 144-144s-64.5-144-144-144H128v96h16c26.5 0 48 21.5 48 48s-21.5 48-48 48s-48-21.5-48-48V144z" /></g></svg>
+        </a>
+        
+        <a class="social-link" href="https://training.pcisecuritystandards.org/subscribe-to-pci-ssc-mailing-list">
+          <svg version="1.0" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 512 512" aria-hidden="true"><g id="Envelope6_layer"><path d="M48 64C21.5 64 0 85.5 0 112c0 15.1 7.1 29.3 19.2 38.4L236.8 313.6c11.4 8.5 27 8.5 38.4 0L492.8 150.4c12.1-9.1 19.2-23.3 19.2-38.4c0-26.5-21.5-48-48-48H48zM0 176V384c0 35.3 28.7 64 64 64H448c35.3 0 64-28.7 64-64V176L294.4 339.2c-22.8 17.1-54 17.1-76.8 0L0 176z" /></g></svg>
+        </a>
+        
+      </div>
+    </div>
+    <div class="main-header">
+      <div class="logo">
+        <a href="https://www.pcisecuritystandards.org">
+          <img width="192" height="58" src="https://www.pcisecuritystandards.org/wp-content/uploads/2022/03/pci-logo-teal.svg" alt="PCI Security Standards Council Registered">
+        </a>
+      </div>
+      <div class="search">
+        <form action="https://www.pcisecuritystandards.org/search" method="get">
+          <svg version="1.0" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 512 512" aria-hidden="true"><g id="Magnifying Glass7_layer"><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352a144 144 0 1 0 0-288 144 144 0 1 0 0 288z" /></g></svg>
+          <label for="search" class="screen-reader-text">Search</label>
+          <input type="text" name="cludoquery" id="search" placeholder="Search">
+        </form>
+      </div>
+      <div class="pci-mobile-search" style="display:none;">
+        <button class="pci-mobile-search-button">
+          <svg version="1.0" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 512 512" aria-hidden="true"><g id="Magnifying Glass8_layer"><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352a144 144 0 1 0 0-288 144 144 0 1 0 0 288z" /></g></svg>
+        </button>
+      </div>
+      <div class="language-switcher">
+        <button class="language-button"><svg width="20" height="20" viewbox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path fill-rule="evenodd" clip-rule="evenodd" d="M0 10C0 4.48 4.47 0 9.99 0C15.52 0 20 4.48 20 10C20 15.52 15.52 20 9.99 20C4.47 20 0 15.52 0 10ZM13.97 6H16.92C15.96 4.35 14.43 3.07 12.59 2.44C13.19 3.55 13.65 4.75 13.97 6ZM10 2.04C10.83 3.24 11.48 4.57 11.91 6H8.09C8.52 4.57 9.17 3.24 10 2.04ZM2 10C2 10.69 2.1 11.36 2.26 12H5.64C5.56 11.34 5.5 10.68 5.5 10C5.5 9.32 5.56 8.66 5.64 8H2.26C2.1 8.64 2 9.31 2 10ZM3.08 14H6.03C6.35 15.25 6.81 16.45 7.41 17.56C5.57 16.93 4.04 15.66 3.08 14ZM3.08 6H6.03C6.35 4.75 6.81 3.55 7.41 2.44C5.57 3.07 4.04 4.34 3.08 6ZM10 17.96C9.17 16.76 8.52 15.43 8.09 14H11.91C11.48 15.43 10.83 16.76 10 17.96ZM7.5 10C7.5 10.68 7.57 11.34 7.66 12H12.34C12.43 11.34 12.5 10.68 12.5 10C12.5 9.32 12.43 8.65 12.34 8H7.66C7.57 8.65 7.5 9.32 7.5 10ZM12.59 17.56C13.19 16.45 13.65 15.25 13.97 14H16.92C15.96 15.65 14.43 16.93 12.59 17.56ZM14.5 10C14.5 10.68 14.44 11.34 14.36 12H17.74C17.9 11.36 18 10.69 18 10C18 9.31 17.9 8.64 17.74 8H14.36C14.44 8.66 14.5 9.32 14.5 10Z" fill="#00A7A7"></path>
+          </svg><span>EN</span></button>
+        <ul class="languages" style="display:none;">
+          
+          <li class="language">
+            <a class="language-link" href="https://www.pcisecuritystandards.org/">English</a>
+          </li>
+          
+          <li class="language">
+            <a class="language-link" href="https://www.pcisecuritystandards.org/lang/es-es/">Español</a>
+          </li>
+          
+          <li class="language">
+            <a class="language-link" href="https://www.pcisecuritystandards.org/lang/de-de/">Deutsch</a>
+          </li>
+          
+          <li class="language">
+            <a class="language-link" href="https://www.pcisecuritystandards.org/lang/zh-zh/">中文</a>
+          </li>
+          
+          <li class="language">
+            <a class="language-link" href="https://www.pcisecuritystandards.org/lang/fr-fr/">Français</a>
+          </li>
+          
+          <li class="language">
+            <a class="language-link" href="https://www.pcisecuritystandards.org/lang/ja-ja">日本語</a>
+          </li>
+          
+          <li class="language">
+            <a class="language-link" href="https://www.pcisecuritystandards.org/lang/pt-pt/">Português</a>
+          </li>
+          
+        </ul>
+      </div>
+      <div class="pci-mobile-menu" style="display:none;">
+        <button class="pci-mobile-menu-button">
+          <svg version="1.0" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 448 512" aria-hidden="true"><g id="Bars9_layer"><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z" /></g></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+  <nav class="navigation">
+    <div class="wrapper">
+      <ul class="nav-items main-menu">
+        
+        <li class="nav-item">
+          <a class="nav-link" href="#">Standards</a>
+          <div class="mega-menu" style="display:none;">
+            <div class="mega-menu-wrapper">
+              <div class="mega-menu-col">
+                <p>Discover the range of PCI Security Standards and where to find additional resources.</p>
+                
+                <div class="pci-cta-wrapper">
+                  <a href="https://www.pcisecuritystandards.org/standards/" class="pci-cta">Standards Overview</a>
+                </div>
+                
+              </div>
+              
+              
+              <div class="mega-menu-col">
+                
+                <ul class="mega-menu-links">
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/standards/pci-dss">PCI Data Security Standard (PCI DSS)</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/standards/point-to-point-encryption-p2pe/">Point-to-Point Encryption (P2PE)</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/standards/secure-software/">Secure Software</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/standards/secure-software-lifecycle-secure-slc/">Secure Software Lifecycle (Secure SLC)</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/standards/pts-point-of-interaction-poi/">PTS Point of Interaction (POI)</a>
+                    
+                  </li>
+                  
+                </ul>
+                
+              </div>
+              
+              
+              
+              <div class="mega-menu-col">
+                
+                <ul class="mega-menu-links">
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/standards/pin-security/">PIN Security</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/standards/card-production-and-provisioning-logical/">Card Production and Provisioning - Logical</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/standards/card-production-and-provisioning-physical/">Card Production and Provisioning - Physical</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/standards/pci-3ds-core/">PCI 3DS Core</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/standards/pci-3ds-sdk/">PCI 3DS SDK</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/standards/mobile-payments-on-cots-mpoc/">Mobile Payments on COTS (MPoC)</a>
+                    
+                  </li>
+                  
+                </ul>
+                
+              </div>
+              
+              
+              
+              <div class="mega-menu-col">
+                
+                <ul class="mega-menu-links">
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/standards/contactless-payments-on-cots-cpoc/">Contactless Payments on COTS (CPoC)</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/standards/software-based-pin-entry-on-cots-spoc/">Software-based PIN Entry on COTS (SPoC)</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/standards/pts-hardware-security-module-hsm/">PTS Hardware Security Module (HSM)</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/standards/token-service-provider-tsp/">Token Service Provider (TSP)</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/standards/pa-dss/">Payment Application Data Security Standard (PA-DSS) – Retired</a>
+                    
+                  </li>
+                  
+                </ul>
+                
+              </div>
+              
+              
+            </div>
+          </div>
+        </li>
+        
+        <li class="nav-item">
+          <a class="nav-link" href="#">PCI Qualified Professionals</a>
+          <div class="mega-menu" style="display:none;">
+            <div class="mega-menu-wrapper">
+              <div class="mega-menu-col">
+                <p>Verify or search for a PCI Qualified Professional. Select the qualification that best suits your needs.</p>
+                
+                <div class="pci-cta-wrapper">
+                  <a href="https://www.pcisecuritystandards.org/program-listings-overview/" class="pci-cta">PCI Qualified Professionals Overview</a>
+                </div>
+                
+              </div>
+              
+              
+              <div class="mega-menu-col">
+                
+                <ul class="mega-menu-links">
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/assessors_and_solutions/3ds_assessors">3DS Assessors</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/assessors_and_solutions/approved_scanning_vendors">Approved Scanning Vendors</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/assessors_and_solutions/card_production_security_assessors">Card Production Security Assessors</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/assessors_and_solutions/internal_security_assessors">Internal Security Assessors</a>
+                    
+                  </li>
+                  
+                </ul>
+                
+              </div>
+              
+              
+              
+              <div class="mega-menu-col">
+                
+                <ul class="mega-menu-links">
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/assessors_and_solutions/point_to_point_encryption_assessors">Point-to-Point Encryption Assessors</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/assessors_and_solutions/qpa_assessors">Qualified PIN Assessors</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/assessors_and_solutions/qualified_security_assessors">Qualified Security Assessors</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/assessors_and_solutions/software_security_framework_assessors?assessor_type=Secure%20Software">Secure Software Assessors</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/assessors_and_solutions/software_security_framework_assessors?assessor_type=Secure%20SLC">Secure Software Lifecycle Assessors</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/assessors_and_solutions/pci_forensic_investigators">PCI Forensic Investigators</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/assessors_and_solutions/professionals_lookup">PCI Professionals</a>
+                    
+                  </li>
+                  
+                </ul>
+                
+              </div>
+              
+              
+              
+              <div class="mega-menu-col">
+                
+                <ul class="mega-menu-links">
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/assessors_and_solutions/qualified_integrators_and_resellers">Qualified Integrator and Resellers</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/assessors_and_solutions/pci_recognized_laboratories">PCI Recognized Laboratories</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/program-listings-overview/give_assessor_feedback/">Assessor &amp; Vendor Feedback Forms</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/assessors_and_solutions/professionals_lookup">Verify a Professional</a>
+                    
+                  </li>
+                  
+                </ul>
+                
+              </div>
+              
+              
+            </div>
+          </div>
+        </li>
+        
+        <li class="nav-item">
+          <a class="nav-link" href="#">Products &amp; Solutions Listings</a>
+          <div class="mega-menu" style="display:none;">
+            <div class="mega-menu-wrapper">
+              <div class="mega-menu-col">
+                <p>Locate approved devices and payment solutions for use at the point of sale, and point-to-point encryption solutions to protect cardholder data.</p>
+                
+                <div class="pci-cta-wrapper">
+                  <a href="https://www.pcisecuritystandards.org/product-solutions-listings-overview/" class="pci-cta">Product &amp; Solutions Listings Overview</a>
+                </div>
+                
+              </div>
+              
+              
+              <div class="mega-menu-col">
+                
+                <ul class="mega-menu-links">
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/assessors_and_solutions/3ds_sdks">3DS Software Development Kits</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/assessors_and_solutions/pin_transaction_devices">Approved PTS Devices</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/assessors_and_solutions/payment_software">Validated Payment Software</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/assessors_and_solutions/software_lifecycle">Secure SLC Qualified Software Vendors</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/assessors_and_solutions/payment_applications">Payment Applications (PA-DSS)</a>
+                    
+                  </li>
+                  
+                </ul>
+                
+              </div>
+              
+              
+              
+              <div class="mega-menu-col">
+                
+                <ul class="mega-menu-links">
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/assessors_and_solutions/point_to_point_encryption_solutions">Point-to-Point Encryption Solutions</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/assessors_and_solutions/mpoc_solutions">MPoC Solutions</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/assessors_and_solutions/spoc_solutions">SPoC Solutions</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/assessors_and_solutions/cpoc_solutions">CPoC Solutions</a>
+                    
+                  </li>
+                  
+                </ul>
+                
+              </div>
+              
+              
+            </div>
+          </div>
+        </li>
+        
+        <li class="nav-item">
+          <a class="nav-link" href="#">Training</a>
+          <div class="mega-menu" style="display:none;">
+            <div class="mega-menu-wrapper">
+              <div class="mega-menu-col">
+                <p>Learn more about PCI SSC’s Training &amp; Qualification programs, class schedules, registration information, corporate group training and knowledge training.</p>
+                
+                <div class="pci-cta-wrapper">
+                  <a href="https://www.pcisecuritystandards.org/program_training_and_qualification/" class="pci-cta">Training &amp; Qualification Overview</a>
+                </div>
+                
+              </div>
+              
+              
+              <div class="mega-menu-col">
+                
+                <ul class="mega-menu-links">
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/program_training_and_qualification/3ds_assessor_qualification/">3DS Assessor Training</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/program_training_and_qualification/approved_scanning_vendor_certification/">Approved Scanning Vendor Training</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/program_training_and_qualification/aqsa_certification/">Associate QSA Training</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/program_training_and_qualification/cpsa_qualification/">Card Production Security Assessor Training</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/program_training_and_qualification/internal_security_assessor_certification/">Internal Security Assessor Training</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/program_training_and_qualification/requirements_awareness/">PCI Awareness Training</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/program_training_and_qualification/pci_forensic_investigator/">PCI Forensic Investigator Training</a>
+                    
+                  </li>
+                  
+                </ul>
+                
+              </div>
+              
+              
+              
+              <div class="mega-menu-col">
+                
+                <ul class="mega-menu-links">
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/program_training_and_qualification/pci_professional_qualification/">PCI Professional Training</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/program_training_and_qualification/point_to_point_encryption_qsa_certification/">P2PE Assessor Training</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/program_training_and_qualification/qualified_integrator_and_reseller_certification/">Qualified Integrator and Reseller Training</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/program_training_and_qualification/qpa_qualification/">Qualified PIN Assessor Training</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/program_training_and_qualification/qsa_certification/">Qualified Security Assessor Training</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/program_training_and_qualification/secure_slc_assessor/">Secure SLC Assessor Training</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/program_training_and_qualification/secure_software_assessor/">Secure Software Assessor Training</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/program_training_and_qualification/work_from_home_security_awareness/">Working From Home: Security Awareness Training</a>
+                    
+                  </li>
+                  
+                </ul>
+                
+              </div>
+              
+              
+              
+              <div class="mega-menu-col">
+                
+                <ul class="mega-menu-links">
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/program_training_and_qualification/pci-ssc-training-schedule/">Training Class Schedule</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/program_training_and_qualification/corporate_group_training/">Corporate Group Training</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/program_training_and_qualification/knowledge_training/">Knowledge Training</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/program_training_and_qualification/fees/">Programs Fee Schedule</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/trainers/">Meet our Trainers</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/program_training_and_qualification/badges/">Credly Digital Badging</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/program_training_and_qualification/continuing-professional-education/">Continuing Professional Education</a>
+                    
+                  </li>
+                  
+                </ul>
+                
+              </div>
+              
+              
+            </div>
+          </div>
+        </li>
+        
+        <li class="nav-item">
+          <a class="nav-link" href="#">Events</a>
+          <div class="mega-menu" style="display:none;">
+            <div class="mega-menu-wrapper">
+              <div class="mega-menu-col">
+                <p>Attend PCI SSC upcoming Community Meetings, programs, webcasts, and industry events where we are speaking.</p>
+                
+                <div class="pci-cta-wrapper">
+                  <a href="https://www.pcisecuritystandards.org/events/" class="pci-cta">Events Calendar &amp; Overview</a>
+                </div>
+                
+              </div>
+              
+              
+              <div class="mega-menu-col">
+                
+                <ul class="mega-menu-links">
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://events.pcisecuritystandards.org/">Community Meetings</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://events.pcisecuritystandards.org/">Forums</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/events/gallery/">Past Events/Photo Galleries</a>
+                    
+                  </li>
+                  
+                </ul>
+                
+              </div>
+              
+              
+            </div>
+          </div>
+        </li>
+        
+        <li class="nav-item">
+          <a class="nav-link" href="#">Get Involved</a>
+          <div class="mega-menu" style="display:none;">
+            <div class="mega-menu-wrapper">
+              <div class="mega-menu-col">
+                <p>Get involved with PCI SSC and help influence the direction of PCI Standards.</p>
+                
+                <div class="pci-cta-wrapper">
+                  <a href="https://www.pcisecuritystandards.org/get_involved/" class="pci-cta">Overview</a>
+                </div>
+                
+                <div class="pci-cta-wrapper">
+                  <a href="https://www.pcisecuritystandards.org/get_involved/participation/" class="pci-cta">Join us</a>
+                </div>
+                
+              </div>
+              
+              
+              <div class="mega-menu-col">
+                
+                <ul class="mega-menu-links">
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/get_involved/participation/">Ways to Participate</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/get_involved/participation/principal-po">Principal Participating Organization</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/get_involved/participation/associate-po">Associate Participating Organization</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/get_involved/participation/#individual">Individual Participant</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/get_involved/request_for_comments/">Request For Comments</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/get_involved/special_interest_groups/">Special Interest Groups (SIGs)</a>
+                    
+                  </li>
+                  
+                </ul>
+                
+              </div>
+              
+              
+            </div>
+          </div>
+        </li>
+        
+        <li class="nav-item">
+          <a class="nav-link" href="#">News</a>
+          <div class="mega-menu" style="display:none;">
+            <div class="mega-menu-wrapper">
+              <div class="mega-menu-col">
+                <p>View the latest news, announcements, and resources from PCI SSC.</p>
+                
+                <div class="pci-cta-wrapper">
+                  <a href="https://www.pcisecuritystandards.org/newsroom_overview/" class="pci-cta">Newsroom</a>
+                </div>
+                
+              </div>
+              
+              
+              <div class="mega-menu-col">
+                
+                <ul class="mega-menu-links">
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/newsroom_overview/press_releases/">Press Releases</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://blog.pcisecuritystandards.org/">PCI Perspectives Blog</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/newsroom_overview/coffee-with-the-council-podcast/">Coffee with the Council Podcast</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/newsroom_overview/industry_bulletin/">Industry Bulletins</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/newsroom_overview/media_coverage/">Media Coverage</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://training.pcisecuritystandards.org/subscribe-to-pci-ssc-mailing-list">Join Our Mailing List</a>
+                    
+                  </li>
+                  
+                </ul>
+                
+              </div>
+              
+              
+            </div>
+          </div>
+        </li>
+        
+        <li class="nav-item">
+          <a class="nav-link" href="#">Resources</a>
+          <div class="mega-menu" style="display:none;">
+            <div class="mega-menu-wrapper">
+              <div class="mega-menu-col">
+                <p>Access PCI SSC standard and program documents and payment security resources.</p>
+                
+                <div class="pci-cta-wrapper">
+                  <a href="https://www.pcisecuritystandards.org/resources-overview/" class="pci-cta">Resources Overview</a>
+                </div>
+                
+              </div>
+              
+              
+              <div class="mega-menu-col">
+                
+                <ul class="mega-menu-links">
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/document_library">Document Library</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/faqs/">FAQs</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/global-content-library/">Global Content Library</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/standards/">Standards</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/merchants/">Merchant Resources</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/glossary/">PCI SSC Glossary</a>
+                    
+                  </li>
+                  
+                </ul>
+                
+              </div>
+              
+              
+              
+              <div class="mega-menu-col">
+                
+                <ul class="mega-menu-links">
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://blog.pcisecuritystandards.org/">PCI Perspectives Blog</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://programs.pcissc.org/">PCI SSC Portal</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/merchants/#resources">PCI Security Essentials</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/newsroom_overview/#threat">PCI SSC Threat Center</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/brand-style-guide/">Brand Style Guide</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/qrg-order-form/">Order Quick Reference Guides</a>
+                    
+                  </li>
+                  
+                </ul>
+                
+              </div>
+              
+              
+            </div>
+          </div>
+        </li>
+        
+        <li class="nav-item">
+          <a class="nav-link" href="#">About</a>
+          <div class="mega-menu" style="display:none;">
+            <div class="mega-menu-wrapper">
+              <div class="mega-menu-col">
+                <p>Get to know the PCI Security Standards Council.</p>
+                
+                <div class="pci-cta-wrapper">
+                  <a href="https://www.pcisecuritystandards.org/about-us/" class="pci-cta">Who We Are</a>
+                </div>
+                
+              </div>
+              
+              
+              <div class="mega-menu-col">
+                
+                <ul class="mega-menu-links">
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/about_us/leadership/">PCI SSC Leadership</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/about_us/boa/">Board of Advisors</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/about_us/affiliate_members/">Affiliate Members</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/about_us/strategic_members/">Strategic Members</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/about_us/principal-participating-organizations">Principal Participating Organizations</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/get_involved/participating_organizations/">Participating Organization Directory</a>
+                    
+                  </li>
+                  
+                </ul>
+                
+              </div>
+              
+              
+              
+              <div class="mega-menu-col">
+                
+                <ul class="mega-menu-links">
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/about_us/regional-engagement/">Regional Engagement</a>
+                    
+                    <ul class="mega-menu-links mega-menu-sublinks">
+                      
+                      <li class="mega-menu-link mega-menu-sublink">
+                        <a href="https://www.pcisecuritystandards.org/about_us/regional-engagement/brazil/">Brazil</a>
+                      </li>
+                      
+                      <li class="mega-menu-link mega-menu-sublink">
+                        <a href="https://www.pcisecuritystandards.org/about_us/regional-engagement/india-south-asia/">India-South Asia</a>
+                      </li>
+                      
+                    </ul>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/about-us/global_executive_assessor_roundtable/">Global Executive Assessor Roundtable (GEAR)</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/about_us/jobs_at_pci/">Careers at PCI SSC</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/about_us/policies">Policies</a>
+                    
+                  </li>
+                  
+                  <li class="mega-menu-link">
+                    <a href="https://www.pcisecuritystandards.org/about_us/contact_us">Contact Us</a>
+                    
+                  </li>
+                  
+                </ul>
+                
+              </div>
+              
+              
+            </div>
+          </div>
+        </li>
+        
+      </ul>
+    </div></nav>
+</header>
+</div>
+
+</div><!--end widget-span -->
+</div><!--end row-->
+</div><!--end row-wrapper -->
+
+    </div><!--end header -->
+</div><!--end header wrapper -->
+
+<div class="body-container-wrapper">
+    <div class="body-container container-fluid">
+
+<div class="row-fluid-wrapper row-depth-1 row-number-1 ">
+<div class="row-fluid ">
+
+<div class="span12 widget-span widget-type-raw_jinja post-details-wrapper" style="" data-widget-type="raw_jinja" data-x="0" data-w="12">
+<a href="https://blog.pcisecuritystandards.org" class="return-to-blog-link">&lt; Return to Blog Home</a>
+<a href="#" onclick="window.print();return false;" class="blog-print-link">Print</a>
+<div class="post-details-header">
+    <h1>
+        <a href="https://blog.pcisecuritystandards.org/request-for-comments-pci-data-security-standard-pci-dss-v4.0.1" id="hubspot-name" class="link hubspot-editable" data-hubspot-form-id="name" data-hubspot-name="Blog Title"><span id="hs_cos_wrapper_name" class="hs_cos_wrapper hs_cos_wrapper_meta_field hs_cos_wrapper_type_text" style="" data-hs-cos-general-type="meta_field" data-hs-cos-type="text">Request for Comments: PCI Data Security Standard (PCI DSS) v4.0.1</span></a>
+    </h1>
+    <div class="post-details-meta">
+        Posted by 
+        
+            <a class="author-link" href="https://blog.pcisecuritystandards.org/author/alicia-malone">Alicia Malone</a> on 3 Jun, 2026
+        
+         in 
+                
+                    <a class="topic-link" href="https://blog.pcisecuritystandards.org/topic/pci-dss">PCI DSS</a> and 
+                
+                    <a class="topic-link" href="https://blog.pcisecuritystandards.org/topic/participation">Participation</a> and 
+                
+                    <a class="topic-link" href="https://blog.pcisecuritystandards.org/topic/request-for-comments">Request for Comments</a> and 
+                
+                    <a class="topic-link" href="https://blog.pcisecuritystandards.org/topic/data-and-environment-product-family">Data and Environment Product Family</a>
+                
+        
+    </div>
+</div></div><!--end widget-span -->
+
+
+</div><!--end row-->
+</div><!--end row-wrapper -->
+
+<div class="row-fluid-wrapper row-depth-1 row-number-2 ">
+<div class="row-fluid ">
+
+<div class="span12 widget-span widget-type-linked_image post-featured-image" style="" data-widget-type="linked_image" data-x="0" data-w="12">
+<div class="cell-wrapper layout-widget-wrapper">
+<span id="hs_cos_wrapper_module_140853419536750765" class="hs_cos_wrapper hs_cos_wrapper_widget hs_cos_wrapper_type_linked_image" style="" data-hs-cos-general-type="widget" data-hs-cos-type="linked_image"><img src="https://blog.pcisecuritystandards.org/hs-fs/hubfs/RFC-dss-blog@2x.jpg?width=800&amp;height=444&amp;name=RFC-dss-blog@2x.jpg" class="hs-image-widget " width="800" height="444" alt="RFC-dss-blog@2x" title="RFC-dss-blog@2x" srcset="https://blog.pcisecuritystandards.org/hs-fs/hubfs/RFC-dss-blog@2x.jpg?width=400&amp;height=222&amp;name=RFC-dss-blog@2x.jpg 400w, https://blog.pcisecuritystandards.org/hs-fs/hubfs/RFC-dss-blog@2x.jpg?width=800&amp;height=444&amp;name=RFC-dss-blog@2x.jpg 800w, https://blog.pcisecuritystandards.org/hs-fs/hubfs/RFC-dss-blog@2x.jpg?width=1200&amp;height=666&amp;name=RFC-dss-blog@2x.jpg 1200w, https://blog.pcisecuritystandards.org/hs-fs/hubfs/RFC-dss-blog@2x.jpg?width=1600&amp;height=888&amp;name=RFC-dss-blog@2x.jpg 1600w, https://blog.pcisecuritystandards.org/hs-fs/hubfs/RFC-dss-blog@2x.jpg?width=2000&amp;height=1110&amp;name=RFC-dss-blog@2x.jpg 2000w, https://blog.pcisecuritystandards.org/hs-fs/hubfs/RFC-dss-blog@2x.jpg?width=2400&amp;height=1332&amp;name=RFC-dss-blog@2x.jpg 2400w" sizes="(max-width: 800px) 100vw, 800px"></span></div><!--end layout-widget-wrapper -->
+</div><!--end widget-span -->
+
+</div><!--end row-->
+</div><!--end row-wrapper -->
+
+<div class="row-fluid-wrapper row-depth-1 row-number-3 ">
+<div class="row-fluid ">
+<div class="span12 widget-span widget-type-blog_content post-details-wrapper" style="" data-widget-type="blog_content" data-x="0" data-w="12">
+<div class="blog-section">
+  <div class="blog-post-wrapper cell-wrapper">
+    <!-- Start of Social Sharing -->
+    <div class="social-sharing-widget-horizontal" id="https://blog.pcisecuritystandards.org/request-for-comments-pci-data-security-standard-pci-dss-v4.0.1" title="Request for Comments: PCI Data Security Standard (PCI DSS) v4.0.1">
+      <div class="share_block">
+        <a title="Share" class="like-button share s_linkedin" href="https://www.linkedin.com/shareArticle?mini=true&amp;url=https://blog.pcisecuritystandards.org/request-for-comments-pci-data-security-standard-pci-dss-v4.0.1" target="_blank"></a>
+      </div>
+      <div class="share_block">
+        <a title="Share" class="like-button share s_facebook" href="https://www.facebook.com/share.php?u=https://blog.pcisecuritystandards.org/request-for-comments-pci-data-security-standard-pci-dss-v4.0.1" target="_blank"></a>
+      </div>
+      <div class="share_block">
+        <a title="Share" class="like-button share s_twitter" href="https://twitter.com/intent/tweet?original_referer=https://blog.pcisecuritystandards.org/request-for-comments-pci-data-security-standard-pci-dss-v4.0.1&amp;url=https://blog.pcisecuritystandards.org/request-for-comments-pci-data-security-standard-pci-dss-v4.0.1&amp;source=tweetbutton&amp;text=Request%20for%20Comments:%20PCI%20Data%20Security%20Standard%20(PCI%20DSS)%20v4.0.1" target="_blank">
+          <svg xmlns="http://www.w3.org/2000/svg" viewbox="0 0 512 512" style="color: #fff;fill: #fff;max-width: 50%;max-height: 50%;vertical-align: middle;">
+            <path d="M389.2 48h70.6L305.6 224.2 487 464H345L233.7 318.6 106.5 464H35.8L200.7 275.5 26.8 48H172.4L272.9 180.9 389.2 48zM364.4 421.8h39.1L151.1 88h-42L364.4 421.8z"></path>
+          </svg>
+        </a>
+      </div>
+      <a class="like-button email-share" href="mailto:?subject=Check%20out%20this%20article&amp;body=https://blog.pcisecuritystandards.org/request-for-comments-pci-data-security-standard-pci-dss-v4.0.1"></a>
+    </div>
+    <!-- END of Social Sharing -->
+    <div class="section post-body">      
+      <span id="hs_cos_wrapper_post_body" class="hs_cos_wrapper hs_cos_wrapper_meta_field hs_cos_wrapper_type_rich_text" style="" data-hs-cos-general-type="meta_field" data-hs-cos-type="rich_text"><p style="font-weight: normal;">&nbsp;</p>
+<p style="font-weight: normal;">From 3 June to 20 July, eligible PCI SSC stakeholders are invited to review and provide feedback on the currently published PCI Data Security Standard (PCI DSS) v4.0.1 during a six-week request for comments (RFC) period. &nbsp; &nbsp;<!--more--></p>
+<p style="font-weight: normal;">The RFC will be available through the <span style="color: #0a5d66;"><a href="https://programs.pcissc.org/" rel="noopener" target="_blank" style="font-weight: bold; color: #0a5d66;">PCI SSC Portal</a></span>, including instructions on how to access the documents and submit feedback. Eligible stakeholders will also receive instructions via email. As a reminder, participants are required to accept a Non-Disclosure Agreement (NDA) to download the document. Please review the <span style="color: #0a5d66;"><a href="https://listings.pcisecuritystandards.org/pdfs/RFC_Process_Guide.pdf" rel="noopener" target="_blank" style="font-weight: bold; color: #0a5d66;">RFC Process Guide</a></span> for more information.&nbsp;</p>
+<p style="font-weight: normal;"><em>Please note that PCI SSC can only accept comments that are submitted via the PCI SSC Portal and received within the defined RFC period. &nbsp;</em></p>
+<p style="font-weight: bold;">Background on the PCI Data Security Standard (PCI DSS) v4.0.1</p>
+<p style="font-weight: normal;">PCI SSC is beginning the next iteration of PCI DSS by soliciting industry feedback on the current version PCI DSS v4.0.1, to help shape the future of the standard.</p>
+<p style="font-weight: normal;">This RFC represents the opportunity for our stakeholders to share insights into how PCI DSS is being implemented, with a focus on strengths and opportunities, as we plan for the standard's evolution.</p>
+<p style="font-weight: normal;">Through this RFC, stakeholders are encouraged to include specific feedback about PCI DSS evolution opportunities that can support future technology and AI innovation.</p>
+<p style="font-weight: normal;"><!--HubSpot Call-to-Action Code --><span class="hs-cta-wrapper" id="hs-cta-wrapper-51578da7-75d0-48e0-b1c3-d6343c04cc60"><span class="hs-cta-node hs-cta-51578da7-75d0-48e0-b1c3-d6343c04cc60" id="hs-cta-51578da7-75d0-48e0-b1c3-d6343c04cc60"><!--[if lte IE 8]><div id="hs-cta-ie-element"></div><![endif]--><a href="https://cta-redirect.hubspot.com/cta/redirect/281302/51578da7-75d0-48e0-b1c3-d6343c04cc60"><img class="hs-cta-img" id="hs-cta-img-51578da7-75d0-48e0-b1c3-d6343c04cc60" style="border-width:0px;margin: 0 auto; display: block; margin-top: 20px; margin-bottom: 20px" src="https://no-cache.hubspot.com/cta/default/281302/51578da7-75d0-48e0-b1c3-d6343c04cc60.png" alt="&nbsp;Access the PCI SSC Portal and Provide Comments" align="middle"></a></span><script charset="utf-8" src="/hs/cta/cta/current.js"></script><script type="text/javascript"> hbspt.cta._relativeUrls=true;hbspt.cta.load(281302, '51578da7-75d0-48e0-b1c3-d6343c04cc60', {"useNewLoader":"true","region":"na1"}); </script></span><!-- end HubSpot Call-to-Action Code --></p>
+<p style="font-weight: normal;">&nbsp;</p></span>
+    </div>
+  </div>
+</div></div>
+
+</div><!--end row-->
+</div><!--end row-wrapper -->
+
+<div class="row-fluid-wrapper row-depth-1 row-number-4 ">
+<div class="row-fluid ">
+<div class="span12 widget-span widget-type-cell post-details-wrapper subscription-block" style="" data-widget-type="cell" data-x="0" data-w="12">
+
+<div class="row-fluid-wrapper row-depth-1 row-number-5 ">
+<div class="row-fluid ">
+<div class="span6 widget-span widget-type-rich_text " style="" data-widget-type="rich_text" data-x="0" data-w="6">
+<div class="cell-wrapper layout-widget-wrapper">
+<span id="hs_cos_wrapper_module_140860151028923650" class="hs_cos_wrapper hs_cos_wrapper_widget hs_cos_wrapper_type_rich_text" style="" data-hs-cos-general-type="widget" data-hs-cos-type="rich_text"><h3>LIKE WHAT YOU READ?</h3>
+<p>Subscribe to the PCI Perspectives&nbsp;blog to receive insights, information and practical resources to help your organization protect payment data.</p></span>
+</div><!--end layout-widget-wrapper -->
+</div><!--end widget-span -->
+<div class="span6 widget-span widget-type-rich_text subscribe-btn" style="" data-widget-type="rich_text" data-x="6" data-w="6">
+<div class="cell-wrapper layout-widget-wrapper">
+<span id="hs_cos_wrapper_module_152717838106933" class="hs_cos_wrapper hs_cos_wrapper_widget hs_cos_wrapper_type_rich_text" style="" data-hs-cos-general-type="widget" data-hs-cos-type="rich_text"><br>
+<div><a href="https://training.pcisecuritystandards.org/subscribe-to-pci-perspectives-blog">Subscribe Here</a></div></span>
+</div><!--end layout-widget-wrapper -->
+</div><!--end widget-span -->
+</div><!--end row-->
+</div><!--end row-wrapper -->
+
+</div><!--end widget-span -->
+</div><!--end row-->
+</div><!--end row-wrapper -->
+
+<div class="row-fluid-wrapper row-depth-1 row-number-6 ">
+<div class="row-fluid ">
+<div class="span12 widget-span widget-type-cell full-width author-post-details" style="" data-widget-type="cell" data-x="0" data-w="12">
+
+<div class="row-fluid-wrapper row-depth-1 row-number-7 ">
+<div class="row-fluid ">
+<div class="span12 widget-span widget-type-raw_jinja post-details-wrapper" style="" data-widget-type="raw_jinja" data-x="0" data-w="12">
+<div class="hs-author-profile single-post">
+    <div class="hs-author-avatar">
+        <img src="https://blog.pcisecuritystandards.org/hubfs/Malone%2c%20Alicia.jpg" alt="Alicia Malone">
+   </div>
+   <div class="author-details">
+        <a class="author-title" href="https://blog.pcisecuritystandards.org/author/alicia-malone">
+            Alicia Malone
+        </a>
+            <div class="hs-author-social-section">
+                
+                
+                
+               
+                
+                    <a class="email" href="mailto:amalone@pcisecuritystandards.org" target="_blank">Email</a>
+                
+                
+            </div>
+        
+            <div class="hs-author-bio">
+                As Director, Communications/Public Relations for PCI SSC, Ms. Malone develops and executes proactive communications and stakeholder engagement programs to educate and drive global collaboration in the payments industry.
+            </div>
+        
+    </div>
+</div></div><!--end widget-span -->
+
+</div><!--end row-->
+</div><!--end row-wrapper -->
+
+</div><!--end widget-span -->
+</div><!--end row-->
+</div><!--end row-wrapper -->
+
+<div class="row-fluid-wrapper row-depth-1 row-number-8 ">
+<div class="row-fluid ">
+<div class="span12 widget-span widget-type-blog_comments " style="" data-widget-type="blog_comments" data-x="0" data-w="12">
+<div class="cell-wrapper layout-widget-wrapper">
+<span id="hs_cos_wrapper_module_14459115772378690" class="hs_cos_wrapper hs_cos_wrapper_widget hs_cos_wrapper_type_blog_comments" style="" data-hs-cos-general-type="widget" data-hs-cos-type="blog_comments">
+<div class="section post-footer">
+    <div id="comments-listing" class="new-comments"></div>
+    
+</div>
+
+</span></div><!--end layout-widget-wrapper -->
+</div><!--end widget-span -->
+</div><!--end row-->
+</div><!--end row-wrapper -->
+
+<div class="row-fluid-wrapper row-depth-1 row-number-9 ">
+<div class="row-fluid ">
+<div class="span12 widget-span widget-type-raw_jinja width800" style="" data-widget-type="raw_jinja" data-x="0" data-w="12">
+<a href="https://blog.pcisecuritystandards.org" class="return-to-blog-link">&lt; Return to Blog Home</a>
+<a href="#" onclick="window.print();return false;" class="blog-print-link">Print</a>
+<br><br></div><!--end widget-span -->
+
+</div><!--end row-->
+</div><!--end row-wrapper -->
+
+<div class="row-fluid-wrapper row-depth-1 row-number-10 ">
+<div class="row-fluid ">
+<div class="sticky-to-bottom-on-scroll"><div><a></a>
+<div class="span12 widget-span widget-type-rich_text " style="" data-widget-type="rich_text" data-x="0" data-w="12">
+<div class="cell-wrapper layout-widget-wrapper">
+<span id="hs_cos_wrapper_module_14170203136731551" class="hs_cos_wrapper hs_cos_wrapper_widget hs_cos_wrapper_type_rich_text" style="" data-hs-cos-general-type="widget" data-hs-cos-type="rich_text"></span>
+</div><!--end layout-widget-wrapper -->
+</div><!--end widget-span -->
+</div></div>
+</div><!--end row-->
+</div><!--end row-wrapper -->
+
+    </div><!--end body -->
+</div><!--end body wrapper -->
+
+<div class="footer-container-wrapper">
+    <div class="footer-container container-fluid">
+
+<div class="row-fluid-wrapper row-depth-1 row-number-1 ">
+<div class="row-fluid ">
+<div class="span12 widget-span widget-type-custom_widget " style="" data-widget-type="custom_widget" data-x="0" data-w="12">
+<div id="hs_cos_wrapper_module_167031988112570" class="hs_cos_wrapper hs_cos_wrapper_widget hs_cos_wrapper_type_module" style="" data-hs-cos-general-type="widget" data-hs-cos-type="module"><footer class="global-footer">
+  <div class="wrapper">
+    <div class="footer-nav">
+      <ul class="footer-columns">
+        <li class="footer-column">
+          <span class="footer-parent-link">About us</span>
+          <ul class="footer-links">
+            <li class="footer-child">
+              <a class="footer-child-link" href="https://www.pcisecuritystandards.org/about_us/">Who We Are</a>
+            </li>
+            <li class="footer-child">
+              <a class="footer-child-link" href="https://www.pcisecuritystandards.org/about_us/leadership/">Leadership</a>
+            </li>
+            <li class="footer-child">
+              <a class="footer-child-link" href="https://www.pcisecuritystandards.org/about_us/jobs_at_pci/">Careers</a>
+            </li>
+            <li class="footer-child">
+              <a class="footer-child-link" href="https://www.pcisecuritystandards.org/faqs">FAQs</a>
+            </li>
+            </ul>
+          </li>
+        <li class="footer-column">
+          <span class="footer-parent-link">Training</span>
+          <ul class="footer-links">
+            <li class="footer-child">
+              <a class="footer-child-link" href="https://www.pcisecuritystandards.org/program_training_and_qualification/">Our Programs</a>
+            </li>
+            <li class="footer-child">
+              <a class="footer-child-link" href="https://training.pcisecuritystandards.org/elearning-with-online-certification-exam">Class Schedule</a>
+            </li>
+            </ul>
+          </li>
+        <li class="footer-column">
+          <span class="footer-parent-link">Get Involved</span>
+          <ul class="footer-links">
+            <li class="footer-child">
+              <a class="footer-child-link" href="https://www.pcisecuritystandards.org/get_involved/participating_organizations">Participating Organizations</a>
+            </li>
+            <li class="footer-child">
+              <a class="footer-child-link" href="https://www.pcisecuritystandards.org/get_involved/affiliate_members">Affiliated Members</a>
+            </li>
+            <li class="footer-child">
+              <a class="footer-child-link" href="https://www.pcisecuritystandards.org/get_involved/request_for_comments/">Request for Comments</a>
+            </li>
+            <li class="footer-child">
+              <a class="footer-child-link" href="https://www.pcisecuritystandards.org/get_involved/special_interest_groups/">Special Interest Groups</a>
+            </li>
+            </ul>
+          </li>
+        <li class="footer-column">
+          <span class="footer-parent-link">News &amp; Events</span>
+          <ul class="footer-links">
+            <li class="footer-child">
+              <a class="footer-child-link" href="https://www.pcisecuritystandards.org/newsroom_overview/">Newsroom</a>
+            </li>
+            <li class="footer-child">
+              <a class="footer-child-link" href="https://www.pcisecuritystandards.org/events/">Events</a>
+            </li>
+            <li class="footer-child">
+              <a class="footer-child-link" href="https://blog.pcisecuritystandards.org/">PCI Perspective Blog</a>
+            </li>
+            </ul>
+          </li>
+        <li class="footer-column">
+          <span class="footer-parent-link">Contact</span>
+          <ul class="footer-links">
+            <li class="footer-child">
+              <a class="footer-child-link" href="https://www.pcisecuritystandards.org/newsroom_overview/">Press Contacts</a>
+            </li>
+            <li class="footer-child">
+              <a class="footer-child-link" href="https://www.pcisecuritystandards.org/contact_us/">Contact Us</a>
+            </li>
+            </ul>
+          <div class="footer-social-links">
+            
+            <a class="footer-social-link" href="https://twitter.com/PCISSC">
+              <svg version="1.0" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 512 512" aria-hidden="true"><g id="X Twitter10_layer"><path d="M389.2 48h70.6L305.6 224.2 487 464H345L233.7 318.6 106.5 464H35.8L200.7 275.5 26.8 48H172.4L272.9 180.9 389.2 48zM364.4 421.8h39.1L151.1 88h-42L364.4 421.8z" /></g></svg>
+            </a>
+            
+            <a class="footer-social-link" href="https://www.linkedin.com/company/pcissc/">
+              <svg version="1.0" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 448 512" aria-hidden="true"><g id="LinkedIn In11_layer"><path d="M100.28 448H7.4V148.9h92.88zM53.79 108.1C24.09 108.1 0 83.5 0 53.8a53.79 53.79 0 0 1 107.58 0c0 29.7-24.1 54.3-53.79 54.3zM447.9 448h-92.68V302.4c0-34.7-.7-79.2-48.29-79.2-48.29 0-55.69 37.7-55.69 76.7V448h-92.78V148.9h89.08v40.8h1.3c12.4-23.5 42.69-48.3 87.88-48.3 94 0 111.28 61.9 111.28 142.3V448z" /></g></svg>
+            </a>
+            
+            <a class="footer-social-link" href="https://www.instagram.com/pcissc/">
+              <svg version="1.0" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 448 512" aria-hidden="true"><g id="Instagram12_layer"><path d="M224.1 141c-63.6 0-114.9 51.3-114.9 114.9s51.3 114.9 114.9 114.9S339 319.5 339 255.9 287.7 141 224.1 141zm0 189.6c-41.1 0-74.7-33.5-74.7-74.7s33.5-74.7 74.7-74.7 74.7 33.5 74.7 74.7-33.6 74.7-74.7 74.7zm146.4-194.3c0 14.9-12 26.8-26.8 26.8-14.9 0-26.8-12-26.8-26.8s12-26.8 26.8-26.8 26.8 12 26.8 26.8zm76.1 27.2c-1.7-35.9-9.9-67.7-36.2-93.9-26.2-26.2-58-34.4-93.9-36.2-37-2.1-147.9-2.1-184.9 0-35.8 1.7-67.6 9.9-93.9 36.1s-34.4 58-36.2 93.9c-2.1 37-2.1 147.9 0 184.9 1.7 35.9 9.9 67.7 36.2 93.9s58 34.4 93.9 36.2c37 2.1 147.9 2.1 184.9 0 35.9-1.7 67.7-9.9 93.9-36.2 26.2-26.2 34.4-58 36.2-93.9 2.1-37 2.1-147.8 0-184.8zM398.8 388c-7.8 19.6-22.9 34.7-42.6 42.6-29.5 11.7-99.5 9-132.1 9s-102.7 2.6-132.1-9c-19.6-7.8-34.7-22.9-42.6-42.6-11.7-29.5-9-99.5-9-132.1s-2.6-102.7 9-132.1c7.8-19.6 22.9-34.7 42.6-42.6 29.5-11.7 99.5-9 132.1-9s102.7-2.6 132.1 9c19.6 7.8 34.7 22.9 42.6 42.6 11.7 29.5 9 99.5 9 132.1s2.7 102.7-9 132.1z" /></g></svg>
+            </a>
+            
+            <a class="footer-social-link" href="https://www.youtube.com/channel/UC7cPVL_HdnX4ZEGdYJMjOew">
+              <svg version="1.0" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 576 512" aria-hidden="true"><g id="YouTube13_layer"><path d="M549.655 124.083c-6.281-23.65-24.787-42.276-48.284-48.597C458.781 64 288 64 288 64S117.22 64 74.629 75.486c-23.497 6.322-42.003 24.947-48.284 48.597-11.412 42.867-11.412 132.305-11.412 132.305s0 89.438 11.412 132.305c6.281 23.65 24.787 41.5 48.284 47.821C117.22 448 288 448 288 448s170.78 0 213.371-11.486c23.497-6.321 42.003-24.171 48.284-47.821 11.412-42.867 11.412-132.305 11.412-132.305s0-89.438-11.412-132.305zm-317.51 213.508V175.185l142.739 81.205-142.739 81.201z" /></g></svg>
+            </a>
+            
+            <a class="footer-social-link" href="https://blog.pcisecuritystandards.org/">
+              <svg version="1.0" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 512 512" aria-hidden="true"><g id="Blog14_layer"><path d="M192 32c0 17.7 14.3 32 32 32c123.7 0 224 100.3 224 224c0 17.7 14.3 32 32 32s32-14.3 32-32C512 128.9 383.1 0 224 0c-17.7 0-32 14.3-32 32zm0 96c0 17.7 14.3 32 32 32c70.7 0 128 57.3 128 128c0 17.7 14.3 32 32 32s32-14.3 32-32c0-106-86-192-192-192c-17.7 0-32 14.3-32 32zM96 144c0-26.5-21.5-48-48-48S0 117.5 0 144V368c0 79.5 64.5 144 144 144s144-64.5 144-144s-64.5-144-144-144H128v96h16c26.5 0 48 21.5 48 48s-21.5 48-48 48s-48-21.5-48-48V144z" /></g></svg>
+            </a>
+            </div>
+          </li>
+        </ul>
+    </div>
+    <div class="footer-legal">
+      <div class="footer-logo">
+        
+        <img src="https://blog.pcisecuritystandards.org/hubfs/pci-security-logo-white.svg" alt="PCI Security Logo" width="179" height="54">
+      </div>
+      <div class="footer-copyright">
+        <span class="footer-copyright-text">Copyright © 2006 –  PCI Security Standards Council, LLC. All rights reserved.</span>
+        
+        <a class="footer-term" href="https://www.pcisecuritystandards.org/terms_and_conditions/">Terms and Conditions.</a>
+        </div>
+      <div class="footer-policies">
+        <span class="footer-policies-text">Association Management services provided by Virtual, Inc</span>
+        
+        <a class="footer-policy" href="https://www.pcisecuritystandards.org/about_us/policies/#antitrust">Antitrust Policy</a>
+        
+        <a class="footer-policy" href="https://www.pcisecuritystandards.org/about_us/policies/#privacy">Privacy Policy</a>
+        
+        <a class="footer-policy" href="https://www.pcisecuritystandards.org/about_us/policies/#ipr">IPR Policy</a>
+        </div>
+    </div>
+    <div class="footer-languages">
+      <a class="footer-language" href="https://www.pcisecuritystandards.org/">English</a>
+      <a class="footer-language" href="https://fr.pcisecuritystandards.org/minisite/env2/">Français</a>
+      <a class="footer-language" href="https://es.pcisecuritystandards.org/minisite/env2/">Español</a>
+      <a class="footer-language" href="https://ja.pcisecuritystandards.org/minisite/env2/">日本語</a>
+      <a class="footer-language" href="https://de.pcisecuritystandards.org/minisite/env2/">Deutsch</a>
+      <a class="footer-language" href="https://pt.pcisecuritystandards.org/minisite/env2/">Português</a>
+      <a class="footer-language" href="https://zh.pcisecuritystandards.org/minisite/env2/">中文</a>
+      </div>
+  </div>
+</footer></div>
+
+</div><!--end widget-span -->
+</div><!--end row-->
+</div><!--end row-wrapper -->
+
+    </div><!--end footer -->
+</div><!--end footer wrapper -->
+
+    
+<!-- HubSpot performance collection script -->
+<script defer src="/hs/hsstatic/content-cwv-embed/static-1.1293/embed.js"></script>
+<script>
+var hsVars = hsVars || {}; hsVars['language'] = 'en-us';
+</script>
+
+<script src="/hs/hsstatic/cos-i18n/static-1.53/bundles/project.js"></script>
+
+<script>
+  $(function(){
+    $('.nav-link').click(function(e){
+      e.preventDefault();
+      let parent = $(this).parent();
+      let mega_menus = $('.mega-menu');
+      let clicked_mega_menu = $(this).next();
+      parent.toggleClass("opened").siblings().removeClass("opened");
+      mega_menus.not(clicked_mega_menu).hide();
+      clicked_mega_menu.toggle();
+    });
+    $('.language-button').click(function(e){
+      $(this).next().toggle();
+    });
+    $('.pci-mobile-menu-button').click(function(e){
+      $('body').toggleClass("no-overflow");
+      $('.navigation').toggle();
+    });
+    $('.pci-mobile-search-button').click(function(e){
+      $('.search').toggle();
+    });
+  });
+</script>
+
+<script src="/hs/hsstatic/AsyncSupport/static-1.501/js/comment_listing_asset.js"></script>
+<script>
+  function hsOnReadyPopulateCommentsFeed() {
+    var options = {
+      commentsUrl: "https://api-na1.hubapi.com/comments/v3/comments/thread/public?portalId=281302&offset=0&limit=1000&contentId=213126231824&collectionId=727003973",
+      maxThreadDepth: 5,
+      showForm: false,
+      
+      skipAssociateContactReason: 'blogComment',
+      disableContactPromotion: true,
+      
+      target: "hs_form_target_3b72fb3a-b296-4b30-a137-cbd59c05cb8d",
+      replyTo: "Reply to <em>{{user}}</em>",
+      replyingTo: "Replying to {{user}}"
+    };
+    window.hsPopulateCommentsFeed(options);
+  }
+
+  if (document.readyState === "complete" ||
+      (document.readyState !== "loading" && !document.documentElement.doScroll)
+  ) {
+    hsOnReadyPopulateCommentsFeed();
+  } else {
+    document.addEventListener("DOMContentLoaded", hsOnReadyPopulateCommentsFeed);
+  }
+
+</script>
+
+
+<!-- Start of HubSpot Analytics Code -->
+<script type="text/javascript">
+var _hsq = _hsq || [];
+_hsq.push(["setContentType", "blog-post"]);
+_hsq.push(["setCanonicalUrl", "https:\/\/blog.pcisecuritystandards.org\/request-for-comments-pci-data-security-standard-pci-dss-v4.0.1"]);
+_hsq.push(["setPageId", "213126231824"]);
+_hsq.push(["setContentMetadata", {
+    "contentPageId": 213126231824,
+    "legacyPageId": "213126231824",
+    "contentFolderId": null,
+    "contentGroupId": 727003973,
+    "abTestId": null,
+    "languageVariantId": 213126231824,
+    "languageCode": "en-us",
+    
+    
+}]);
+</script>
+
+<script type="text/javascript" id="hs-script-loader" async defer src="/hs/scriptloader/281302.js"></script>
+<!-- End of HubSpot Analytics Code -->
+
+
+<script type="text/javascript">
+var hsVars = {
+    render_id: "ca179e8e-fc33-4840-a0d2-04bb338a2ffe",
+    ticks: 1783398153066,
+    page_id: 213126231824,
+    
+    content_group_id: 727003973,
+    portal_id: 281302,
+    app_hs_base_url: "https://app.hubspot.com",
+    cp_hs_base_url: "https://cp.hubspot.com",
+    language: "en-us",
+    analytics_page_type: "blog-post",
+    scp_content_type: "",
+    
+    analytics_page_id: "213126231824",
+    category_id: 3,
+    folder_id: 0,
+    is_hubspot_user: false
+}
+</script>
+
+
+<script defer src="/hs/hsstatic/HubspotToolsMenu/static-1.640/js/index.js"></script>
+
+<script id="parsely-cfg" src="//cdn.parsely.com/keys/pcissc.org/p.js"></script>
+
+<div id="fb-root"></div>
+  <script>(function(d, s, id) {
+  var js, fjs = d.getElementsByTagName(s)[0];
+  if (d.getElementById(id)) return;
+  js = d.createElement(s); js.id = id;
+  js.src = "//connect.facebook.net/en_US/sdk.js#xfbml=1&version=v3.0";
+  fjs.parentNode.insertBefore(js, fjs);
+ }(document, 'script', 'facebook-jssdk'));</script> <script>!function(d,s,id){var js,fjs=d.getElementsByTagName(s)[0];if(!d.getElementById(id)){js=d.createElement(s);js.id=id;js.src="https://platform.twitter.com/widgets.js";fjs.parentNode.insertBefore(js,fjs);}}(document,"script","twitter-wjs");</script>
+ 
+
+
+    
+    <!-- Generated by the HubSpot Template Builder - template version 1.03 -->
+
+</body></html>
