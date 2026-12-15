@@ -79,6 +79,28 @@ class RecordCoverageTests(DocumentDraftingTests):
             self.assertEqual(service.digest(archive.read(item["path"])),item["sha256"])
         self.assertEqual(report["snapshot_sha256"],service.digest(reporting.encoded(report["snapshot"])))
 
+    def test_operational_annex_is_explicit_human_closed_and_fenced_after_reopening(self):
+        today=timezone.localdate().isoformat()
+        value=self.call('/operational-records',dict(kind='consent',reference='fictional-consent-01',version=dict(base_revision=0,
+            owner_user_id=self.owner.pk,due_date=today,deadline_basis='Internal target, no legal conclusion',reason='Fictional consent receipt',
+            data=dict(subject_reference='opaque-subject',notice_version='notice/1',purpose='Fictional research',declared_state='granted',granted_on=today,withdrawn_on=None,expires_on=None),
+            citations=[dict(version=self.source['id'],locator='line:1')])),'POST')
+        def action(row,name,actor):
+            return self.call('/operational-records/'+row['id']+'/transitions',dict(base_revision=row['revision'],action=name,reason='Fictional named human review'),'POST',actor=actor)
+        submitted=action(value,'submit','owner')
+        closed=action(submitted,'close','other')
+        report=self.report(operational_record_ids=[closed['id']])
+        self.assertEqual(report['snapshot']['record_coverage']['operational_records'][0]['sha256'],closed['sha256'])
+        report=self.approve_report(report);pack=self.export_report(report)
+        self.call('/reports/'+report['id'],actor='viewer',status=404)
+        self.assertNotIn(report['id'],{r['id'] for r in self.call('/reports',actor='viewer')['reports']})
+        self.call(pack['download_url'].removeprefix('/v1'),actor='viewer',binary=True,status=404)
+        response=self.call(pack['download_url'].removeprefix('/v1'),binary=True)
+        archive=zipfile.ZipFile(io.BytesIO(response.content))
+        self.assertEqual(json.loads(archive.read('records/operational_records.json'))[0]['id'],closed['id'])
+        action(closed,'reopen','other')
+        self.call(pack['download_url'].removeprefix('/v1'),binary=True,status=409)
+
     def test_draft_and_withdrawn_documents_cannot_be_exported_through_reports(self):
         pending=self.new_draft(self.values,kind="breach_response_plan")
         self.report(document_version_ids=[pending["id"]],status=409)

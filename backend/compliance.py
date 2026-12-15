@@ -13,7 +13,7 @@ from .evidence import Invalid, iso_day, string
 
 OUTCOMES={"supported","insufficient_evidence","conflicting_evidence","not_assessed"}
 STATUSES=OUTCOMES|{"unreviewed","review_stale"}
-FILTERS={"control","regulation","owner_user_id","status","evidence_status","due_before","due_after","overdue","assessment_id","lifecycle_status","requirement_key"}
+FILTERS={"control","regulation","owner_user_id","status","evidence_status","due_before","due_after","overdue","assessment_id","lifecycle_status","requirement_key","audit_cycle_id"}
 
 
 def identifier(raw):
@@ -130,6 +130,10 @@ def allowed_rows(user):
 def filtered(request):
     if set(request.GET)-FILTERS-{"limit","offset"}: raise Invalid("Unknown compliance filter")
     query=allowed_rows(request.principal)
+    from .audit_cycles import filter_ids
+    cycle_ids = filter_ids(request, "assessment")
+    if cycle_ids is not None:
+        query = query.filter(case_id__in=cycle_ids)
     today=timezone.localdate(); request.compliance_as_of=today
     params=request.GET
     if params.get("control"): query=query.filter(case__control=string(params["control"],"control",20))
@@ -194,6 +198,10 @@ def collection(request):
     if set(body)!={"assessment_id","source_passage_id","title","owner_user_id","due_date","reason"}:
         raise Invalid("Send assessment_id, source_passage_id, title, owner_user_id, due_date and reason")
     case=service.get_case(queries,user,string(body["assessment_id"],"assessment ID",64))
+    return serialise(create_requirement(user,case,body),True)
+
+
+def requirement_values(user,case,body):
     shared_evidence.require_access(case["id"])
     source=next((p for p in source_basis(case).values() if p["id"]==body["source_passage_id"]),None)
     if source is None or not source["text"].strip(): raise Invalid("Select an exact source passage from this assessment's current rule basis")
@@ -208,15 +216,19 @@ def collection(request):
     due=iso_day(body["due_date"]) if body["due_date"] is not None else None
     if models.WorkspaceRequirement.objects.filter(case_id=case["id"]).exists():
         raise service.Conflict("This assessment already has a requirement; use a separate assessment for another requirement")
+    return dict(workspace_id=identifier(user['workspace']),case_id=case['id'],source_id=source['id'],source_snapshot=source,
+        title=string(body['title'],'title',300),owner=owner,due_date=date.fromisoformat(due) if due else None,created_by=user['actor'])
+
+
+def create_requirement(user,case,body):
+    values=requirement_values(user,case,body)
     try:
         with transaction.atomic():
-            row=models.WorkspaceRequirement.objects.create(workspace_id=identifier(user["workspace"]),case_id=case["id"],source_id=source["id"],
-                source_snapshot=source,title=string(body["title"],"title",300),owner=owner,
-                due_date=date.fromisoformat(due) if due else None,created_by=user["actor"])
+            row=models.WorkspaceRequirement.objects.create(**values)
     except IntegrityError as exc: raise service.Conflict("Requirement was created concurrently; refresh") from exc
     advance(row,user,"created",string(body["reason"],"reason",4000),
-        dict(title=row.title,owner_user_id=row.owner_id,due_date=due,source_snapshot=source),initial=True)
-    return serialise(row,True)
+        dict(title=row.title,owner_user_id=row.owner_id,due_date=values["due_date"].isoformat() if values["due_date"] else None,source_snapshot=values["source_snapshot"]),initial=True)
+    return row
 
 
 @api("GET","PATCH")
@@ -248,12 +260,17 @@ def links(request,rid):
     if set(body)!={"base_revision","evidence_id","reason"}: raise Invalid("Send base_revision, evidence_id and reason")
     evidence=models.Evidence.objects.select_related("case","blob").filter(pk=string(body["evidence_id"],"evidence ID",64),case__workspace=str(row.workspace_id)).first()
     if not evidence: raise service.Missing("Evidence unavailable")
+    link_evidence(user,row,evidence,body['reason'])
+    return serialise(row,True)
+
+
+def link_evidence(user,row,evidence,reason):
     delegation.require_cases({row.case_id,evidence.case_id})
     if evidence.status not in service.PROCESSED or not private_storage.released(evidence) or shared_evidence.superseded(evidence):
         raise service.Conflict("Link only a current, processed, released source version")
     private_storage.evidence_bytes(evidence,str(row.workspace_id))
     if row.evidence_links.filter(evidence=evidence,revoked_at__isnull=True).exists(): raise service.Conflict("This version is already linked")
-    reason=string(body["reason"],"link scope/relevance reason",4000)
+    reason=string(reason,"link scope/relevance reason",4000)
     link=models.RequirementEvidenceLink.objects.create(requirement=row,evidence=evidence,created_by=user["actor"],reason=reason)
     advance(row,user,"evidence_linked",reason,dict(link_id=str(link.pk),evidence_id=evidence.pk,source_assessment_id=evidence.case_id,sha256=evidence.digest))
     # Preserve a held assessment's newly linked original even when restoring a backup
@@ -264,7 +281,7 @@ def links(request,rid):
             hold.preserved_evidence_ids=sorted(set(hold.preserved_evidence_ids)|{evidence.pk})
             hold.save(update_fields=["preserved_evidence_ids"])
             recovery_journal.record("legal_hold",recovery_journal.hold_payload(hold))
-    return serialise(row,True)
+    return link
 
 
 @api("POST")

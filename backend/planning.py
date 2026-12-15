@@ -75,9 +75,7 @@ def licence_snapshot(company, ids):
     return [{"id":i,"licence_id":str(records[i].licence_id),**freeze(organisations.serialise(records[i]))} for i in ids]
 
 
-def save_plan(user,plan,body,base):
-    previous=latest(plan)
-    revision_check(base,previous)
+def plan_values(user,plan,body):
     values={name:string(body.get(name),name,2000 if name=="activity" else 300)
             for name in ("name","activity","application","environment")}
     if len(values["name"])>200:
@@ -85,10 +83,15 @@ def save_plan(user,plan,body,base):
     start,end=iso_day(body.get("start")),iso_day(body.get("end"))
     if start>end:
         raise Invalid("Plan end must follow its start date.")
-    return models.PlanRevision.objects.create(plan=plan,revision=base+1,**values,start=start,end=end,
+    return dict(**values,start=start,end=end,
         company_snapshot=profile_snapshot(plan.organisation),
         licence_snapshots=licence_snapshot(plan.organisation,body.get("licence_version_ids",[])),
         created_by=user["actor"])
+
+
+def save_plan(user,plan,body,base):
+    revision_check(base,latest(plan))
+    return models.PlanRevision.objects.create(plan=plan,revision=base+1,**plan_values(user,plan,body))
 
 
 def source_snapshots(control, ids):
@@ -124,8 +127,7 @@ def owner_for(user, raw):
     return row.user
 
 
-def save_item(user,item,body,base):
-    revision_check(base,latest(item))
+def item_values(user,item,body,scope=None):
     cadence=body.get("cadence","unknown")
     if not isinstance(cadence,str) or cadence not in CADENCES:
         raise Invalid("Use unknown, ad_hoc, monthly, quarterly, annually or custom cadence.")
@@ -135,7 +137,7 @@ def save_item(user,item,body,base):
     due=body.get("due_date")
     if due is not None:
         due=iso_day(due)
-        plan=latest(item.plan)
+        plan=scope or latest(item.plan)
         if not plan.start<=date.fromisoformat(due)<=plan.end:
             raise Invalid("The review due date must lie within the plan period.")
     requests=body.get("evidence_requests",[])
@@ -143,10 +145,15 @@ def save_item(user,item,body,base):
         raise Invalid("Supply up to 100 evidence requests.")
     requests=[string(text,"evidence request",2000) for text in requests]
     control_snapshot=model_to_dict(item.control)
-    return models.PlannedControlRevision.objects.create(item=item,revision=base+1,
+    return dict(
         control_snapshot=control_snapshot,source_snapshots=source_snapshots(item.control,body.get("source_passage_ids")),
         owner=owner_for(user,body.get("owner_user_id")),cadence=cadence,cadence_basis=basis.strip(),
         due_date=due,evidence_requests=requests,created_by=user["actor"])
+
+
+def save_item(user,item,body,base):
+    revision_check(base,latest(item))
+    return models.PlannedControlRevision.objects.create(item=item,revision=base+1,**item_values(user,item,body))
 
 
 def stale_reasons(plan,version):
@@ -208,8 +215,12 @@ def audit(user,resource,action):
 def collection(request):
     user=request.principal
     if request.method=="GET":
-        return [plan_data(plan) for plan in models.CompliancePlan.objects.filter(
-            organisation__workspace=user["workspace"]).order_by("created_at","id")]
+        from .audit_cycles import filter_ids
+        rows = models.CompliancePlan.objects.filter(organisation__workspace=user["workspace"])
+        cycle_ids = filter_ids(request, "plan")
+        if cycle_ids is not None:
+            rows = rows.filter(pk__in=cycle_ids)
+        return [plan_data(plan) for plan in rows.order_by("created_at","id")]
     body=document(request)
     company=organisations.organisation(user,uid(body.get("organisation_id")))
     plan=models.CompliancePlan.objects.create(organisation=company,created_by=user["actor"])

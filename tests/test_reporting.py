@@ -108,6 +108,7 @@ class ReportingTests(PrivateStorageTestMixin, TestCase):
         archive = zipfile.ZipFile(io.BytesIO(response.content))
         manifest = json.loads(archive.read("manifest.json"))
         self.assertEqual(manifest, pack["manifest"])
+
         self.assertEqual(set(archive.namelist()), {f["path"] for f in manifest["files"]} | {"manifest.json"})
         for entry in manifest["files"]:
             raw = archive.read(entry["path"])
@@ -129,6 +130,25 @@ class ReportingTests(PrivateStorageTestMixin, TestCase):
         self.call(quarantine_path+"/scan", {}, "POST", status=202)
         self.assertEqual(jobs.perform_one("fixture-scan"), "succeeded")
         self.assertEqual(self.call(pack["download_url"], binary=True).content, response.content)
+
+    def test_generated_pack_can_receive_a_real_detached_signature_without_changing_zip(self):
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        from backend import signature_format as fmt, security
+        import base64
+        report=self.approve(self.report());pack=self.export(report)
+        original=self.call(pack['download_url'],binary=True).content
+        models.MFADevice.objects.create(user=self.approver,enabled=True,revision=1,encrypted_secret=security.encrypt(base64.b32encode(b'fictional-signing-seed').decode()))
+        security_login(self.pc,self.approver)
+        private=Ed25519PrivateKey.generate()
+        def proof(challenge): return dict(challenge_id=challenge['challenge_id'],signature=fmt.b64(private.sign(base64.b64decode(challenge['signing_bytes_base64']))),acknowledge_signing=True)
+        challenge=self.call('/auth/signing-keys/challenges',dict(public_key=fmt.b64(private.public_key().public_bytes_raw()),label='Fictional review key'),'POST',self.pc)
+        key=self.call('/auth/signing-keys',proof(challenge),'POST',self.pc)
+        challenge=self.call('/reports/'+report['id']+'/signatures/challenges',dict(key_id=key['id'],reason='Reviewed the exact pack and its outstanding findings',acknowledge_limits=True),'POST',self.pc)
+        signed=self.call('/reports/'+report['id']+'/signatures',proof(challenge),'POST',self.pc)
+        self.assertTrue(fmt.verify({k:signed[k] for k in ('payload','public_key','signature','sha256')}))
+        self.assertEqual(signed['payload']['archive_sha256'],pack['sha256'])
+        self.assertEqual(self.call(pack['download_url'],binary=True).content,original)
+        self.assertEqual(signed['legal_acceptance'],'pending_professional_review')
 
     def test_idempotency_frozen_snapshot_and_replacement_report(self):
         report = self.report(key="fixture-request")

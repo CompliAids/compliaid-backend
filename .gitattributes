@@ -1,0 +1,2 @@
+# Regulatory originals are byte-addressed evidence. Never normalise their line endings.
+/research/library/** -text

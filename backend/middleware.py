@@ -3,8 +3,6 @@ from django.http import JsonResponse
 from contextlib import nullcontext
 from django.db import transaction
 
-from .models import WorkspaceToken
-from .service import digest
 from . import service
 from . import delegation, models
 from django.views.decorators.csrf import csrf_protect
@@ -70,13 +68,13 @@ class WorkspaceMiddleware:
             request.path_info = request.path_info.rstrip("/")
         host = request.get_host().lower()
         personal_path=(request.path_info.startswith("/v1/auth/") or request.path_info.startswith("/v1/access-grants")
-            or request.path_info.startswith("/v1/support-requests") or request.path_info in ("/health/live","/health/ready"))
+            or request.path_info.startswith("/v1/dpco-email-invitations") or request.path_info.startswith("/v1/dpco-portfolio") or request.path_info.startswith("/v1/support-requests") or request.path_info in ("/health/live","/health/ready"))
         if request.headers.get("X-Access-Grant-ID") and not personal_path:
             return self.delegated_response(request)
         account_path = (request.path_info.startswith("/v1/auth/") or
                         request.path_info.startswith("/v1/library/publications") or
                         request.path_info.startswith("/v1/library/document-templates") or
-                        request.path_info.startswith("/v1/access-grants") or request.path_info.startswith("/v1/support-requests") or
+                        request.path_info.startswith("/v1/access-grants") or request.path_info.startswith("/v1/dpco-email-invitations") or request.path_info.startswith("/v1/dpco-portfolio") or request.path_info.startswith("/v1/support-requests") or
                         request.path_info.startswith("/v1/operations/") or request.path_info in ("/health/live","/health/ready") or
                         request.path_info.startswith("/v1/security/") or
                         request.path_info.startswith("/v1/recovery/") or
@@ -107,28 +105,8 @@ class WorkspaceMiddleware:
                                  "role":"reviewer" if row.role in ("owner","admin","reviewer") else row.role,
                                  "can_review_applicability":row.can_review_applicability}
             response = csrf_protect(self.scoped_response)(request)
-        elif settings.LOCAL_DEV and not request.COOKIES.get(settings.SESSION_COOKIE_NAME):
-            port = request.get_port()
-            hosts = {f"localhost:{port}", f"127.0.0.1:{port}"}
-            if port == "80":
-                hosts.update(("localhost", "127.0.0.1"))
-            origin = request.headers.get("Origin")
-            if (host not in hosts or request.META.get("REMOTE_ADDR") not in ("127.0.0.1", "::1")
-                    or (origin and origin != "http://" + host)
-                    or (request.method != "GET" and request.headers.get("Sec-Fetch-Site") == "cross-site")):
-                return JsonResponse({"error": "Open the local development server directly on this computer"}, status=403)
-            request.principal = {"workspace": "local-development", "actor": "local-developer", "role": "reviewer"}
-            response = self.scoped_response(request)
         else:
-            auth = request.headers.get("Authorization", "")
-            principal = None
-            if auth.startswith("Bearer "):
-                principal = WorkspaceToken.objects.filter(digest=digest(auth[7:].encode())).values(
-                    "workspace", "actor", "role").first()
-            if not principal:
-                return JsonResponse({"error": "Valid workspace token required"}, status=401)
-            request.principal = principal
-            response = self.scoped_response(request)
+            return JsonResponse({"error":"Login required"},status=401)
         response["Cache-Control"] = "private, no-store"
         response["X-Content-Type-Options"] = "nosniff"
         return response

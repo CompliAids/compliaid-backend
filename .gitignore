@@ -1,6 +1,15 @@
 __pycache__/
 *.pyc
 /var/
+/frontend/node_modules/
+/frontend/.next/
+/frontend/.npm-cache/
+/frontend/*.tsbuildinfo
+/frontend/test-results/
+/frontend/playwright-report/
+/frontend/
+/tmp/
+/*-test-results.txt
 /.venv/
 
 # Local credentials and runtime data

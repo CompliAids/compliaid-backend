@@ -148,7 +148,7 @@ Database constraints deduplicate jobs by workspace, operation and pinned-input f
 
 Claims commit quickly. Heavy extraction/archive preparation runs outside the database write transaction. Result publication checks the current lease, executor permissions and pinned inputs inside an atomic transaction. If the lease expires during publication, the transaction rolls back. A stale worker cannot commit results after cancellation, expiry or reassignment to another attempt.
 
-Every worker poll recovers expired leases before claiming ready jobs. Recovery records `lease_expired` in the interrupted attempt and makes another attempt eligible, or marks the job failed when its budget is exhausted. Recovery/claiming are scoped when `--workspace` is supplied. Workers do not heartbeat/extend leases in this release; choose a lease long enough for the bounded work. A too-short lease causes safe retries/discarded results, not partial publication.
+Every worker poll recovers expired leases before claiming ready jobs. Recovery records `lease_expired` in the interrupted attempt and makes another attempt eligible, or marks the job failed when its budget is exhausted. Recovery/claiming are scoped when `--workspace` is supplied. Workers do not heartbeat/extend leases in this release; choose a lease long enough for the bounded work. For `extract_evidence`, `scan_evidence` and `collector_intake`, the claim uses at least `DOCUMENT_SCAN_TIMEOUT + 60` seconds (180 seconds with defaults), or the requested lease if longer. The extra minute allows parsing/publication after scanning; expensive processing may require a longer operator-selected lease. A too-short lease causes safe retries/discarded results, not partial publication.
 
 ## Status, health and compatibility
 

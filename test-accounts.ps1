@@ -45,7 +45,7 @@ $guestEmail = "guest-$testRun@example.com"
 $password = "Test-Account-$([Guid]::NewGuid().ToString('N'))!"
 Write-Host 'Use fictional accounts for this local API test.'
 Write-Host "Owner email: $ownerEmail"
-$ownerAccount = Invoke-TestApi -Session $owner -Path '/auth/signup' -Method POST -Body @{
+$null = Invoke-TestApi -Session $owner -Path '/auth/signup' -Method POST -Body @{
     name='Test Owner'; email=$ownerEmail; password=$password
 }
 $null = Invoke-TestApi -Session $owner -Path '/auth/login' -Method POST -Body @{
@@ -54,18 +54,18 @@ $null = Invoke-TestApi -Session $owner -Path '/auth/login' -Method POST -Body @{
 Invoke-TestApi -Session $owner -Path '/workspaces' -Method POST -Body @{name='Test workspace'} -ExpectedStatus 403
 $code = Read-Host 'Paste the OWNER verification code from the Django terminal'
 $null = Invoke-TestApi -Session $owner -Path '/auth/verify-email' -Method POST -Body @{code=$code}
-$null = Invoke-TestApi -Session $owner -Path '/auth/me'
+$ownerAccount = Invoke-TestApi -Session $owner -Path '/auth/me'
 $workspace = Invoke-TestApi -Session $owner -Path '/workspaces' -Method POST -Body @{name="Test workspace $testRun"}
 $workspaceId = $workspace.id
 Write-Host "Workspace created: $workspaceId"
 
 Write-Host "Guest email: $guestEmail"
-$guestAccount = Invoke-TestApi -Session $guest -Path '/auth/signup' -Method POST -Body @{
+$null = Invoke-TestApi -Session $guest -Path '/auth/signup' -Method POST -Body @{
     name='Test Viewer'; email=$guestEmail; password=$password
 }
 $code = Read-Host 'Paste the GUEST verification code from the Django terminal'
 $null = Invoke-TestApi -Session $guest -Path '/auth/verify-email' -Method POST -Body @{code=$code}
-$null = Invoke-TestApi -Session $guest -Path '/auth/login' -Method POST -Body @{
+$guestAccount = Invoke-TestApi -Session $guest -Path '/auth/login' -Method POST -Body @{
     email=$guestEmail; password=$password
 }
 $null = Invoke-TestApi -Session $owner -Path "/workspaces/$workspaceId/invitations" -Method POST -Body @{

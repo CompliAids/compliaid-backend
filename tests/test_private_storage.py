@@ -242,7 +242,7 @@ class PrivateStorageTests(PrivateStorageTestMixin, TestCase):
                 scanner.scan(Path("fixture"))
 
     def test_storage_failures_do_not_leak_paths_or_commit_partial_metadata(self):
-        with patch("backend.private_storage.os.open",side_effect=PermissionError("private-host-path-secret")):
+        with patch("backend.storage_backends.os.open",side_effect=PermissionError("private-host-path-secret")):
             response=self.call(self.path+"?filename=fixture.json",self.data,"POST",self.cc,status=409)
         self.assertNotIn("private-host-path-secret",json.dumps(response))
         self.assertEqual((models.Evidence.objects.count(),models.PrivateBlob.objects.count()),(0,0))

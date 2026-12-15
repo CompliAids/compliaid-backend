@@ -11,7 +11,7 @@ SERVICES = {"uploads", "assessments", "jobs", "email"}
 
 
 def categories(kind):
-    return {"jobs"} | ({"uploads"} if kind in ("extract_evidence","collector_intake") else {"assessments"} if kind in ("assessment","ai_analyst") else set())
+    return {"jobs"} | ({"uploads"} if kind in ("extract_evidence","collector_intake","auditor_deliverable") else {"assessments"} if kind in ("assessment","ai_analyst") else set())
 
 
 def paused(service_name, workspace=None):
@@ -31,7 +31,7 @@ def require_job(job):
 
 def ready_queryset(query):
     for control in models.OperationalControl.objects.filter(paused=True):
-        kinds = None if control.service == "jobs" else ["extract_evidence","collector_intake"] if control.service == "uploads" else ["assessment","ai_analyst"] if control.service == "assessments" else []
+        kinds = None if control.service == "jobs" else ["extract_evidence","collector_intake","auditor_deliverable"] if control.service == "uploads" else ["assessment","ai_analyst"] if control.service == "assessments" else []
         if kinds == []: continue
         condition = Q() if control.scope == "global" else Q(workspace_id=control.scope)
         if kinds is not None: condition &= Q(kind__in=kinds)
@@ -52,7 +52,7 @@ def guard(request):
     if match:
         workspace = str(UUID(match[1])); require("jobs",workspace)
     if not principal: return
-    if path == "" or re.fullmatch(r"/v1/assessments/[^/]+/(?:evidence(?:/jobs)?|collector-bundles(?:/preview)?)",path):
+    if path == "" or re.fullmatch(r"/v1/assessments/[^/]+/(?:evidence(?:/jobs)?|collector-bundles(?:/preview)?)",path) or re.fullmatch(r"/v1/reports/[^/]+/auditor/[^/]+/deliverables(?:/[^/]+/content)?",path):
         require("uploads",workspace)
     if (re.fullmatch(r"/v1/assessments/[^/]+/(?:evaluate|runs(?:/jobs)?|analyst/runs(?:/jobs)?)",path)
             or re.fullmatch(r"/v1/tasks/[^/]+/submissions/[^/]+/retest",path)
@@ -67,7 +67,7 @@ def fence_running(scope, service_name):
     query = models.BackgroundJob.objects.filter(status="running")
     if scope != "global": query = query.filter(workspace_id=scope)
     if service_name != "jobs":
-        kinds = {"uploads":["extract_evidence","collector_intake"],"assessments":["assessment","ai_analyst"]}.get(service_name)
+        kinds = {"uploads":["extract_evidence","collector_intake","auditor_deliverable"],"assessments":["assessment","ai_analyst"]}.get(service_name)
         query = query.filter(kind__in=kinds) if kinds else query.none()
     rows = list(query)
     evidence_ids = {r.evidence_id or r.payload.get("evidence_id") for r in rows} - {None}
@@ -81,4 +81,7 @@ def fence_running(scope, service_name):
     blobs = models.Evidence.objects.filter(pk__in=evidence_ids).values_list("blob_id",flat=True)
     scans = models.PrivateBlob.objects.filter(pk__in=blobs,state="scanning").update(
         state="quarantined",scan_token=None,scan_revision=F("scan_revision")+1)
+    returned_blobs=models.AuditorDeliverable.objects.filter(job_id__in=[r.pk for r in rows if r.kind=='auditor_deliverable']).values_list('blob_id',flat=True)
+    scans+=models.PrivateBlob.objects.filter(pk__in=returned_blobs,state='scanning').update(
+        state='quarantined',scan_token=None,scan_revision=F('scan_revision')+1)
     return dict(running_jobs_fenced=len(rows),scans_fenced=scans,queued_jobs_preserved=True)

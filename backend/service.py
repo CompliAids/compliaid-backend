@@ -2,7 +2,6 @@
 from .catalogue_contracts import REQUIREMENTS as CATALOGUE_REQUIREMENTS, BOUNDARIES as CATALOGUE_BOUNDARIES
 import hashlib
 import json
-import secrets
 import sqlite3
 from pathlib import Path
 from uuid import uuid4
@@ -17,15 +16,6 @@ def connect(path):
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA foreign_keys=ON")
     return db
-
-
-def issue(db, workspace, actor, role):
-    if role not in ("contributor","reviewer"):
-        raise Invalid("Unknown role")
-    key = secrets.token_urlsafe(36)
-    db.execute("INSERT INTO token(digest,workspace,actor,role) VALUES(?,?,?,?)", (digest(key.encode()), string(workspace,"workspace"),
-                                                      string(actor,"actor"), role))
-    return key
 
 
 def digest(data):
@@ -53,7 +43,7 @@ def require_reviewer(user):
         raise PermissionError("Reviewer permission required")
 
 
-def create_case(db, user, body):
+def case_values(db, user, body):
     start, end = iso_day(body.get("start")), iso_day(body.get("end"))
     control = body.get("control", "C08")
     if start > end or not isinstance(control, str) or control not in registry.SUPPORTED:
@@ -91,11 +81,18 @@ def create_case(db, user, body):
         requirement_key=body["requirement_key"]
     elif any(body.get(k) is not None for k in ("requirement_key","processing_input_id","register_observed_at")):
         raise Invalid("Processing-register binding fields are only for C02/C03/C04")
-    cid = uuid4().hex
-    db.execute("INSERT INTO assessment(id,workspace,entity,application,environment,start,end,control,publication_id,requirement_key,processing_input_id,register_observed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", (cid,user["workspace"],
-               string(body.get("entity"),"entity"),string(body.get("application"),"application"),
-               string(body.get("environment"),"environment"),start,end,control,publication_id,requirement_key,processing_input_id,register_observed_at))
-    return {"id":cid}
+    return dict(entity=string(body.get("entity"),"entity"),application=string(body.get("application"),"application"),
+        environment=string(body.get("environment"),"environment"),start=start,end=end,control=control,
+        publication_id=publication_id,requirement_key=requirement_key,processing_input_id=processing_input_id,register_observed_at=register_observed_at)
+
+
+def create_case(db,user,body):
+    values=case_values(db,user,body)
+    cid=uuid4().hex
+    fields=('entity','application','environment','start','end','control','publication_id','requirement_key','processing_input_id','register_observed_at')
+    db.execute("INSERT INTO assessment(id,workspace,entity,application,environment,start,end,control,publication_id,requirement_key,processing_input_id,register_observed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+        (cid,user['workspace'],*(values[k] for k in fields)))
+    return {'id':cid}
 
 
 def get_case(db, user, cid):
@@ -167,6 +164,8 @@ def upload(db, user, case, name, data):
     version.status, version.issue = status, issue_text
     version.save(update_fields=["status", "issue"])
     db.executemany("INSERT INTO exhibit(version,locator,body) VALUES(?,?,?)", [(eid,loc,body) for loc,body in rows])
+    from .evidence import store_extraction
+    store_extraction(version, rows)
     version.refresh_from_db()
     return dict(id=eid,seq=seq,digest=sha,status=status,issue=issue_text,storage=private_storage.metadata(version.blob))
 
@@ -181,7 +180,8 @@ def get_version(db, case, eid, raw=False):
     if version.status in ("purging", "purged"):
         return {**dict(row), "rows":[], "content_available":False, "purged_at":version.purged_at}
     private_storage.require_versions(case["id"], [eid])
-    return {**dict(row),"rows":[dict(r) for r in db.execute(
+    extraction=models.EvidenceExtraction.objects.filter(evidence_id=eid,sha256=version.digest).first()
+    return {**dict(row),"extraction":extraction.metadata if extraction else None,"rows":[dict(r) for r in db.execute(
         "SELECT locator,body FROM exhibit WHERE version=? ORDER BY rowid",(eid,))]}
 
 
@@ -259,6 +259,13 @@ def _candidates(db, case):
         for detail in details:
             if detail["fact"]["kind"] == "schedule":
                 detail["uncertainty"].append("Other passages propose a different review schedule.")
+    extraction_metadata={e.evidence_id:e.metadata for e in models.EvidenceExtraction.objects.filter(
+        evidence_id__in={d.get("citation",{}).get("version") for d in details})}
+    for detail in details:
+        ref=detail.get("citation",{})
+        metadata=extraction_metadata.get(ref.get("version"),{})
+        if metadata.get("locators",{}).get(ref.get("locator"),{}).get("method")=="tesseract_ocr":
+            detail.setdefault("uncertainty",[]).append("OCR text may misread names, numbers and layout. Verify against the original image/page before confirming.")
     return {"facts":proposed,"issues":issues,"proposals":details,
             "status": "awaiting_fact_confirmation"}
 

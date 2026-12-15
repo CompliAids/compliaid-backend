@@ -1,5 +1,26 @@
 # Private storage and upload quarantine
 
+## Storage abstraction (11 December 2026)
+
+`private_storage` remains the security and lifecycle boundary. Byte operations now delegate to `PrivateStorageBackend` in `storage_backends.py`; the only shipped runtime implementation is `LocalPrivateStorage`. No provider has been selected or cloud SDK added. Public endpoints and response schemas are unchanged. Storage selection is server configuration, never an upload parameter.
+
+Migration `0030_privateblob_storage_backend` records the durable `storage_backend` identity on every blob, defaulting existing records to `local` without moving files or changing their keys, hashes or citations. Changing `PRIVATE_STORAGE_DEFAULT` affects new writes only. Unknown identities fail closed without falling back to local files. The `local` identity is reserved for the existing implementation. Configuration is checked by `python manage.py check` (`backend.E030`). Settings are deliberately local-only by default:
+
+```python
+PRIVATE_STORAGE_DEFAULT = "local"
+PRIVATE_STORAGE_BACKENDS = {"local": "backend.storage_backends.LocalPrivateStorage"}
+```
+
+The internal adapter contract includes exclusive immutable creation, bounded reads, existence checks, idempotent single-object deletion, a context-managed private scan file and a read/write/delete readiness probe. Outages must raise rather than masquerade as missing objects. A future adapter must implement these contracts and provider-specific coordinated recovery before production use; the test-only in-memory adapter is not a deployment option. Do not repoint an existing identity to another store/root: migrations of bytes and references require an explicit verified migration procedure.
+
+Workspace, quarantine, purpose, length and SHA-256 checks remain above the byte adapter. Scan materializations are hashed before and after scanning, then the stored original is reverified before release; scanner verdict tokens and revisions still fence publication. An adapter must keep temporary scan files private and remove them on success and failure. Downloads continue through permission-checked APIs, with no public or presigned object URLs.
+
+Retention remains the application path that authorizes deletion of a persisted object. Holds, reference graphs, previews, permissions and worker leases are checked before the durable tombstone and adapter deletion. Retries tolerate already missing objects; corruption and outages block completion. Rolled-back unpublished objects are also cleaned through the adapter. Health checks probe the default backend and every backend with non-purged references, so old unreadable stores cannot disappear behind a healthy new default.
+
+Coordinated SQLite/file backup and isolated restore explicitly support `local` only. They reject a nonlocal default or any nonlocal blob inventory rather than creating an incomplete backup. Existing deletion journals, holds, workspace closure and restore revocations remain in force. Application-level storage encryption, managed keys, remote storage, PostgreSQL coordination and deployed verification remain separate work.
+
+Validation: 213 targeted backend tests passed, including 12 new adapter contract tests; a final 27-test adapter/upload rerun also passed (overlapping coverage). Django checks and migration-drift checks passed. Migration `0030` was applied locally: 13 blob references and their recorded hashes remained unchanged. Windows denied this execution process access to those 13 existing files, so their bytes were not reverified and their permissions were left unchanged. All file-processing, purge and recovery regressions used isolated fictional evidence. The full suite and combined manual testing were not run.
+
 New customer evidence and generated audit ZIPs are stored under a private filesystem root, default `D:\cyber\var\private-documents`. It is not a media/static URL. File-serving remains behind the existing assessment/report APIs, workspace membership checks and report download grants.
 
 The database holds private-object references, hashes, sizes and security state. New evidence `original` and audit-pack `archive` binary fields remain empty. Historical database bytes are retained during a non-destructive copy. The shared regulatory archive remains separate.
@@ -41,7 +62,11 @@ Use the actual installed path. This feature does not install antivirus software 
 | PRIVATE_DOCUMENT_ROOT | Project `var/private-documents` |
 | DOCUMENT_SCANNER | `backend.scanning.ClamAVScanner` |
 | CLAMSCAN_PATH | `clamscan` on PATH |
-| DOCUMENT_SCAN_TIMEOUT | 30 seconds |
+| DOCUMENT_SCAN_TIMEOUT | 120 seconds (maximum 600) |
+| CLAMSCAN_HEALTH_TIMEOUT | 90 seconds (maximum 600) |
+| CLAMSCAN_HEALTH_CACHE_SECONDS | 15 seconds (maximum 60) |
+
+For a warm daemon rather than a new executable per scan, explicitly select `backend.scanning.ClamdScanner`. See [scanner configuration](SCANNER_CONFIGURATION.md) for local socket configuration, required daemon settings and timeout behavior. There is no automatic fallback between adapters.
 
 The adapter runs without a shell, suppresses raw engine output and uses no destructive remove/move options. Exit 0 releases the unchanged file, exit 1 blocks it, and other codes/startup errors/timeouts leave it quarantined. Scan-limit alerts are enabled so inspection-limit failures cannot silently pass. References: [official scanning guide](https://docs.clamav.net/manual/Usage/Scanning.html), [ClamAV command reference](https://github.com/Cisco-Talos/clamav/blob/main/docs/man/clamscan.1.in).
 

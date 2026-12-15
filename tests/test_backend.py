@@ -5,11 +5,13 @@ import re
 from html import unescape
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
+from django.contrib.auth import get_user_model
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from django.test import LiveServerTestCase, override_settings
 from pypdf import PdfWriter
-from backend import library, service
+from backend import library, service, models
+from .security_support import login
 from backend.db import queries
 from .private_support import PrivateStorageTestMixin
 
@@ -30,15 +32,30 @@ class BackendTests(PrivateStorageTestMixin, LiveServerTestCase):
         library.seed_history(queries)
         queries.execute("INSERT INTO retrieval VALUES(?,?,?,?,?,NULL)",(url,meta["retrieved_utc"],url,meta["file"],library.B02))
         queries.execute("INSERT INTO control(id,title,mapping,owner_evidence,procedure) VALUES('C08','Periodic review','','','')")
-        self.contributor = service.issue(queries,"company","submitter","contributor")
-        self.reviewer = service.issue(queries,"company","fact-reviewer","reviewer")
-        self.approver = service.issue(queries,"company","signatory","reviewer")
-        self.other = service.issue(queries,"another-company","elsewhere","reviewer")
+        self.contributor,self.reviewer,self.approver,self.other = 'contributor','reviewer','approver','other'
+        self.clients={}
+        workspace=None
+        for name,role in ((self.contributor,'contributor'),(self.reviewer,'reviewer'),(self.approver,'reviewer'),(self.other,'reviewer')):
+            user=get_user_model().objects.create(username=name+'@example.com',email=name+'@example.com')
+            models.AccountProfile.objects.create(user=user,email_verified=True)
+            if workspace is None: workspace=models.Workspace.objects.create(name='Company',created_by=user)
+            selected=models.Workspace.objects.create(name='Other company',created_by=user) if name==self.other else workspace
+            models.Membership.objects.create(user=user,workspace=selected,role=role)
+            client=Client(enforce_csrf_checks=True,HTTP_HOST='localhost',HTTP_X_WORKSPACE_ID=str(selected.pk))
+            login(client,user)
+            self.clients[name]=client
 
-    def request(self,method,path,body=None,token=None,status=200):
+    def request(self,method,path,body=None,actor=None,status=200):
         payload = body if isinstance(body,bytes) else (None if body is None else json.dumps(body).encode())
+        client=self.clients.get(actor or self.contributor)
+        headers={}
+        if client:
+            headers['X-CSRFToken']=client.get('/v1/auth/csrf').json()['csrfToken']
+            headers['Cookie']='; '.join(k+'='+v.value for k,v in client.cookies.items())
+            headers['X-Workspace-ID']=client.defaults['HTTP_X_WORKSPACE_ID']
+        headers['Content-Type']='application/octet-stream' if isinstance(body,bytes) else 'application/json'
         req = Request(self.root+path,data=payload,method=method,
-                      headers={"Authorization":"Bearer "+(token or self.contributor)})
+                      headers=headers)
         try:
             response = urlopen(req,timeout=20)
         except HTTPError as exc:
@@ -69,26 +86,10 @@ class BackendTests(PrivateStorageTestMixin, LiveServerTestCase):
         self.request("GET","library/unknown",status=404)
 
     @override_settings(LOCAL_DEV=True)
-    def test_local_dev_without_credentials(self):
-        base = self.live_server_url
-        with urlopen(base+"/library?q=least+privilege",timeout=5) as response:
-            page = response.read().decode()
-            self.assertIn("Compliance workspace",page)
-            self.assertIn("Search results",page)
-            self.assertIn("/v1/library/passages/",page)
-        with urlopen(base+"/v1/assessments",timeout=5) as response:
-            self.assertEqual(json.load(response),[])
-        scope = dict(entity="Dev",application="test",environment="test",start="2026-01-01",end="2026-03-31")
-        req = Request(base+"/v1/assessments",data=json.dumps(scope).encode(),method="POST")
-        with urlopen(req,timeout=5) as response:
-            cid = json.load(response)["id"]
-        with self.settings(LOCAL_DEV=False):
-            self.request("GET","assessments/"+cid,status=404)
-        req.add_header("Origin","https://outside.example")
-        with self.assertRaises(HTTPError) as denied:
-            urlopen(req,timeout=5)
-        with denied.exception as response:
-            self.assertEqual(response.code,403)
+    def test_local_dev_requires_account_credentials(self):
+        self.request('GET','assessments',actor='anonymous',status=401)
+        self.request('POST','assessments',{},actor='anonymous',status=401)
+        self.assertEqual(self.request('GET','assessments'),[])
 
     def test_six_development_packets(self):
         # These are reviewer transcriptions of exhibit rows. The service reads no labels or answer keys.
@@ -150,8 +151,8 @@ class BackendTests(PrivateStorageTestMixin, LiveServerTestCase):
 
     def test_versioning_permissions_and_review(self):
         path,eid,doc = self.packet(2)
-        self.request("GET",path+"evidence/"+eid+"/original",token=self.other,status=404)
-        self.request("GET",path+"facts",token="invalid-token",status=401)
+        self.request("GET",path+"evidence/"+eid+"/original",actor=self.other,status=404)
+        self.request("GET",path+"facts",actor="anonymous",status=401)
         body=dict(versions=[eid],base_revision=0,facts=[])
         self.request("PUT",path+"facts",body,status=403)
         self.request("PUT",path+"facts",{**body,"facts":[dict(kind="schedule",version=eid,locator="missing")]},self.reviewer,400)
@@ -207,7 +208,7 @@ class BackendTests(PrivateStorageTestMixin, LiveServerTestCase):
         self.assertEqual({r["kind"] for r in result["missing_evidence"]},{"licence","full_roster","grant","decision"})
         self.assertEqual(result["rule_checked"]["passages"]["periodic_review"]["id"],library.B02+"/III.1.1.b")
         report_url = path+"runs/"+result["run_id"]+"/report"
-        self.request("GET",report_url,token=self.other,status=404)
+        self.request("GET",report_url,actor=self.other,status=404)
         self.request("POST",path+"evidence?filename=packet.json",b"broken")
         self.request("POST",path+"evaluate",status=409)
         self.assertEqual(self.request("GET",report_url),result)
@@ -297,7 +298,7 @@ class BackendTests(PrivateStorageTestMixin, LiveServerTestCase):
 
     @override_settings(LOCAL_DEV=True)
     def test_browser_upload_review_and_results(self):
-        client = Client(enforce_csrf_checks=True, HTTP_HOST="localhost")
+        client = self.clients[self.reviewer]
         root = client.get("/")
         self.assertContains(root,"Upload and extract facts")
         csrf = client.cookies["csrftoken"].value
@@ -367,7 +368,7 @@ class BackendTests(PrivateStorageTestMixin, LiveServerTestCase):
         run=self.request("POST",path+"runs")["id"]
         outcome=self.request("GET",path+"runs/"+run)
         self.assertEqual(next(f["status"] for f in outcome["findings"] if f["check"]=="operation"),"unknown")
-        self.assertTrue(self.request("GET",path+"audit",token=self.reviewer))
+        self.assertTrue(self.request("GET",path+"audit",actor=self.reviewer))
         self.request("GET",path+"audit",status=403)
 
     def test_scope_matching_accepts_case_and_spacing_only(self):

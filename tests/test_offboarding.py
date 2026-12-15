@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase, override_settings
+from django.db import connection
 from django.utils import timezone
 
 from backend import jobs, models, notifications, offboarding, private_storage, retention, service
@@ -106,7 +107,7 @@ class OffboardingTests(PrivateStorageTestMixin, TestCase):
         self.assertEqual((result["state"],result["base_revision"]), ("active",3))
         self.assertEqual(len(result["history"]),2)
 
-    def test_shutdown_cancels_jobs_invites_tokens_and_scans(self):
+    def test_shutdown_cancels_jobs_invites_and_scans_without_legacy_tokens(self):
         job = self.ordinary_job()
         claimed = jobs.claim("old-worker", self.workspace.pk)
         blob = self.evidence.blob
@@ -114,7 +115,6 @@ class OffboardingTests(PrivateStorageTestMixin, TestCase):
         blob.save()
         invitation = models.WorkspaceInvitation.objects.create(workspace=self.workspace, email="invite@example.com", role="contributor",
             digest="INVITATION_SECRET", invited_by=self.owner, expires_at=timezone.now()+timedelta(days=1))
-        models.WorkspaceToken.objects.create(digest="LEGACY_SECRET",workspace=str(self.workspace.pk),actor="legacy",role="reviewer")
         foreign = models.BackgroundJob.objects.create(workspace=self.foreign, requested_by=self.other,execution_user=self.other,
             kind="assessment",fingerprint="foreign-job",payload={})
         self.start()
@@ -126,7 +126,7 @@ class OffboardingTests(PrivateStorageTestMixin, TestCase):
         self.assertEqual(blob.state,"quarantined")
         self.assertIsNone(blob.scan_token)
         self.assertIsNotNone(invitation.revoked_at)
-        self.assertFalse(models.WorkspaceToken.objects.exists())
+        self.assertNotIn('token',connection.introspection.table_names())
         self.assertEqual(foreign.status,"queued")
         self.call(self.base+"/cancel",dict(base_revision=2,reason="Resume"),"POST")
         job.refresh_from_db(); invitation.refresh_from_db()

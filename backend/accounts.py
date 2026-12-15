@@ -1,6 +1,7 @@
 """JSON account APIs using Django password hashing, sessions and CSRF protection."""
 from datetime import timedelta
 from functools import wraps
+import logging
 import secrets
 
 from django import forms
@@ -18,9 +19,11 @@ from django.views.decorators.csrf import csrf_protect
 
 from . import models, service
 from .evidence import Invalid, string
+from .proxy import client_ip
 from .views import api, document
 
 User = get_user_model()
+REGISTRATION_MESSAGE = "If registration can proceed, an email with next steps will be sent."
 
 
 def csrf_failure(request, reason=""):
@@ -61,7 +64,16 @@ def secret(value, label="password"):
 
 def user_data(user):
     profile,_ = models.AccountProfile.objects.get_or_create(user=user)
-    return dict(id=user.pk,email=user.email,name=user.first_name,email_verified=profile.email_verified)
+    return dict(id=user.pk,email=user.email,name=user.first_name,email_verified=profile.email_verified,account_type=profile.account_type)
+
+
+def organisation_account(user, lock=False):
+    profiles=models.AccountProfile.objects.filter(user=user)
+    if lock:
+        profiles=profiles.select_for_update()
+    profile=profiles.first()
+    if profile and profile.account_type=="external_dpco":
+        raise PermissionError("Standalone DPCO accounts cannot join or administer company workspaces. Use an external engagement invitation.")
 
 
 def verified(user):
@@ -81,14 +93,28 @@ def throttled(key, limit=5):
     return False
 
 
-def action_email(user, purpose):
+def registration_email(subject, body, address):
+    """Mail delivery must not turn a generic signup response into an existence oracle."""
+    try:
+        if send_mail(subject,body,None,[address]):
+            return
+    except Exception:
+        pass
+    # Do not log the address, body, code, password or SMTP exception text.
+    logging.getLogger("compliance.operations").warning('{"event":"registration_email_delivery_failed"}')
+
+
+def action_email(user, purpose, registration=False):
     secret=secrets.token_urlsafe(36)
     models.AccountAction.objects.filter(user=user,purpose=purpose,used_at=None).update(used_at=timezone.now())
     models.AccountAction.objects.create(digest=service.digest(secret.encode()),user=user,purpose=purpose,
         auth_hash=user.get_session_auth_hash(),expires_at=timezone.now()+timedelta(hours=1))
     subject="Verify your email" if purpose=="verify" else "Reset your password"
-    transaction.on_commit(lambda: send_mail(subject,f"Use this single-use code with the {purpose} API. It expires in one hour.\n\n{secret}",
-                                             None,[user.email]))
+    body=f"Use this single-use code with the {purpose} API. It expires in one hour.\n\n{secret}"
+    if registration:
+        transaction.on_commit(lambda: registration_email(subject,body,user.email))
+    else:
+        transaction.on_commit(lambda: send_mail(subject,body,None,[user.email]))
 
 
 def consume(raw, purpose):
@@ -108,33 +134,47 @@ def csrf(request):
 
 
 @account_api("POST",public=True)
-def signup(request):
+def signup(request, account_type="organisation"):
     body=document(request)
     address=email(body.get("email"))
-    if throttled("signup:"+request.META.get("REMOTE_ADDR",""),20):
+    if throttled("signup:"+client_ip(request),20):
         return JsonResponse({"error":"Too many attempts. Try again in 15 minutes."},status=429)
-    if User.objects.filter(username=address).exists():
-        raise service.Conflict("An account with that email already exists.")
-    user=User(username=address,email=address,first_name=string(body.get("name"),"name",150))
-    user.set_password(password(body.get("password"),user))
-    user.save()
-    models.AccountProfile.objects.create(user=user)
-    action_email(user,"verify")
-    return user_data(user)
+    # Validate and hash the same supplied data before checking for an existing user.
+    # get_or_create also keeps concurrent duplicate registrations on the generic path.
+    candidate=User(username=address,email=address,first_name=string(body.get("name"),"name",150))
+    candidate.set_password(password(body.get("password"),candidate))
+    user,created=User.objects.get_or_create(username=address,defaults=dict(email=address,
+        first_name=candidate.first_name,password=candidate.password))
+    if created:
+        models.AccountProfile.objects.create(user=user,account_type=account_type)
+    if not throttled("signup-email:"+address,3):
+        if created:
+            action_email(user,"verify",registration=True)
+        else:
+            # Do not rotate verification/reset codes, replace credentials or reactivate accounts.
+            body=("An account registration was requested for this email address. If you already have an account, "
+                  "sign in or use password reset. To request another verification code, sign in and use resend verification. "
+                  "If you did not request this, you can ignore this message.")
+            transaction.on_commit(lambda: registration_email("Account registration request",body,address))
+    return {"message":REGISTRATION_MESSAGE}
 
 
 @account_api("POST",public=True)
 def signin(request):
     body=document(request)
     address=email(body.get("email"))
-    if throttled("login:"+address):
-        return JsonResponse({"error":"Too many attempts. Try again in 15 minutes."},status=429)
+    key="login-pair:"+service.canonical([address,client_ip(request)])
     user=authenticate(request,username=address,password=secret(body.get("password")))
     if user is None:
+        # No global email lock: remote attackers cannot deny the legitimate user's login.
+        # Verify credentials first, so a saturated pair cannot reject a correct password.
+        # Network request quotas and account-bound MFA proof quotas remain separate gates.
+        if throttled(key):
+            return JsonResponse({"error":"Too many attempts. Try again in 15 minutes."},status=429)
         from . import security
         security.queue_audit(request,"login_failed","denied",subject=User.objects.filter(username=address).values_list("pk",flat=True).first(),metadata=dict(reason_code="invalid_credentials"))
         return JsonResponse({"error":"Invalid email or password."},status=401)
-    models.AuthThrottle.objects.filter(key=service.digest(("login:"+address).encode())).delete()
+    models.AuthThrottle.objects.filter(key=service.digest(key.encode())).delete()
     from . import security, mfa
     row=security.device(user)
     if row and row.enabled:
@@ -146,6 +186,28 @@ def signin(request):
     mfa.establish(request,user)
     security.queue_audit(request,"login_succeeded",subject=user.pk,metadata=dict(factor="password"))
     return user_data(user)
+
+
+@account_api("POST")
+def enrol_dpco(request):
+    """Explicitly classify an invited legacy identity; never convert a company member."""
+    verified(request.user)
+    from . import security
+    if not security.recent(request):
+        raise PermissionError("Recent authentication required.")
+    body=document(request)
+    if set(body)!={"accepted"} or body["accepted"] is not True:
+        raise Invalid("Explicitly accept standalone DPCO registration.")
+    profile=models.AccountProfile.objects.select_for_update().get(user=request.user)
+    if request.user.is_staff or request.user.is_superuser or models.Membership.objects.filter(user=request.user).exists():
+        raise PermissionError("Use a separate DPCO account. Company memberships cannot be converted.")
+    invited=(models.DPCOEmailInvitation.objects.filter(email=request.user.email.casefold(),status="offered",expires_at__gt=timezone.now()).exists()
+             or models.DPCOHandoff.objects.filter(grant__grantee=request.user).exists())
+    if not invited:
+        raise PermissionError("An external DPCO invitation is required to enrol an existing account.")
+    profile.account_type="external_dpco";profile.save(update_fields=["account_type"])
+    security.queue_audit(request,"standalone_dpco_enrolled")
+    return user_data(request.user)
 
 
 @account_api("GET")

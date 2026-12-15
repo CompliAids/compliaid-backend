@@ -6,6 +6,8 @@ from . import planning
 from . import remediation
 from . import notifications
 from . import reporting
+from . import cycle_preparation
+from . import audit_cycles
 from . import jobs
 from . import offboarding
 from . import storage_api
@@ -21,6 +23,12 @@ from . import document_templates, document_inputs, drafting
 from . import analyst
 from . import collectors
 from . import record_coverage
+from . import operational_records, evidence_catalogue, regulatory_monitor
+from . import signatures
+from . import engagement_context
+from . import bulk_intake
+from . import auditor
+from . import content_risk, email_engagements, readable_audits
 
 library_urls = [
     path("document-templates/schema",document_templates.schema),
@@ -45,6 +53,7 @@ library_urls = [
     path("passages/<str:sha>/<str:locator>", views.passage, name="passage"),
 ]
 case_urls = [
+    path("evidence/<str:eid>/content-risk", content_risk.evidence),
     path("collector-bundles/schema",collectors.schema),
     path("collector-bundles/preview",collectors.preview),
     path("collector-bundles",collectors.collection),
@@ -74,6 +83,23 @@ case_urls = [
     path("audit", views.audit_log, name="audit"),
 ]
 urlpatterns = [
+    path('v1/auth/signing-keys',signatures.keys),
+    path('v1/auth/signing-keys/challenges',signatures.key_challenge),
+    path('v1/auth/signing-keys/<uuid:kid>/revoke',signatures.revoke_key),
+    path('v1/reports/<uuid:rid>/signatures',signatures.collection),
+    path('v1/reports/<uuid:rid>/signatures/challenges',signatures.challenge),
+    path('v1/reports/<uuid:rid>/signatures/export',signatures.export),
+    path('v1/reports/<uuid:rid>/signatures/<uuid:sid>/revoke',signatures.revoke_signature),
+    path('v1/reports/<uuid:rid>/dpco-handoffs',signatures.handoffs),
+    path("v1/operational-records/schema",operational_records.schema),
+    path("v1/operational-records/summary",operational_records.summary),
+    path("v1/operational-records",operational_records.collection),
+    path("v1/operational-records/<uuid:rid>",operational_records.detail),
+    path("v1/operational-records/<uuid:rid>/transitions",operational_records.transition),
+    path("v1/evidence-catalogue",evidence_catalogue.collection),
+    path("v1/evidence-catalogue/<str:eid>/classification",evidence_catalogue.classify),
+    path("v1/regulatory-watches",regulatory_monitor.collection),
+    path("v1/regulatory-watches/<uuid:wid>",regulatory_monitor.detail),
     path("v1/records/<str:record_type>/<uuid:record_id>/audit",record_coverage.audit),
     path("v1/document-inputs",document_inputs.collection),
     path("v1/document-inputs/<uuid:iid>",document_inputs.detail),
@@ -99,6 +125,7 @@ urlpatterns = [
     path("v1/compliance/requirements/<uuid:rid>/history",compliance.history),
     path("v1/access-grants",access_grants.mine),
     path("v1/access-grants/<uuid:gid>",access_grants.own_detail),
+    path("v1/access-grants/<uuid:gid>/engagement",engagement_context.detail),
     path("v1/access-grants/<uuid:gid>/accept",access_grants.accept),
     path("v1/support-requests",access_grants.support_requests),
     path("v1/workspaces/<uuid:wid>/access-grants",access_grants.partners),
@@ -177,6 +204,8 @@ urlpatterns = [
     path("v1/plans/<uuid:pid>/items/<uuid:iid>/applicability", planning.review),
     path("v1/auth/csrf", accounts.csrf),
     path("v1/auth/signup", accounts.signup),
+    path("v1/auth/dpco/signup", accounts.signup,{"account_type":"external_dpco"}),
+    path("v1/auth/dpco/enrol", accounts.enrol_dpco),
     path("v1/auth/login", accounts.signin),
     path("v1/auth/logout", accounts.signout),
     path("v1/auth/logout-all", accounts.signout_all),
@@ -202,6 +231,57 @@ urlpatterns = [
     path("workspace/<str:case_id>", workspace.detail, name="workspace-detail"),
     path("workspace/<str:case_id>/runs/<str:rid>", workspace.result, name="workspace-result"),
     path("v1/library/", include(library_urls)),
+    path("v1/auditor-tasks", auditor.tasks),
+    path("v1/auditor-deliverables", auditor.register),
+    path("v1/auditor-deliverables/<uuid:did>/download", auditor.register_download),
+    path("v1/auditor-tasks/<uuid:tid>", auditor.task_detail),
+    path("v1/content-risk/<uuid:oid>",content_risk.review),
+    path("v1/content-risk/<uuid:oid>/redactions",content_risk.redact),
+    path("v1/redacted-derivatives/<uuid:did>/approve",content_risk.approve_derivative),
+    path("v1/reports/<uuid:rid>/email-invitations",email_engagements.collection),
+    path("v1/reports/<uuid:rid>/email-invitations/<uuid:iid>/resend",email_engagements.manage,{'action':'resend'}),
+    path("v1/reports/<uuid:rid>/email-invitations/<uuid:iid>/revoke",email_engagements.manage,{'action':'revoke'}),
+    path("v1/dpco-email-invitations/<uuid:iid>",email_engagements.own),
+    path("v1/dpco-portfolio",email_engagements.portfolio),
+    path("v1/reports/<uuid:rid>/readable.pdf",readable_audits.download),
+    path("v1/reports/<uuid:rid>/attestation.pdf",readable_audits.download,{'kind':'attestation'}),
+    path("v1/audit-register",readable_audits.register),
+    path("v1/reports/<uuid:rid>/auditor/<uuid:hid>", auditor.detail),
+    path("v1/reports/<uuid:rid>/auditor/<uuid:hid>/history", auditor.history),
+    path("v1/reports/<uuid:rid>/auditor/<uuid:hid>/transition", auditor.transition),
+    path("v1/reports/<uuid:rid>/auditor/<uuid:hid>/artifacts/<uuid:aid>/download", auditor.download_artifact),
+    path("v1/reports/<uuid:rid>/auditor/<uuid:hid>/artifacts/<uuid:aid>/review", auditor.review_artifact),
+    path("v1/reports/<uuid:rid>/auditor/<uuid:hid>/artifacts/<uuid:aid>/resubmit", auditor.resubmit),
+    path("v1/reports/<uuid:rid>/auditor/<uuid:hid>/submissions/<uuid:sid>/download", auditor.download_submission),
+    path("v1/reports/<uuid:rid>/auditor/<uuid:hid>/deliverables", auditor.create_deliverable),
+    path("v1/reports/<uuid:rid>/auditor/<uuid:hid>/deliverables/<uuid:did>/content", auditor.upload_deliverable),
+    path("v1/reports/<uuid:rid>/auditor/<uuid:hid>/deliverables/<uuid:did>/review", auditor.review_deliverable),
+    path("v1/reports/<uuid:rid>/auditor/<uuid:hid>/deliverables/<uuid:did>/download", auditor.download_deliverable),
+    path("v1/reports/<uuid:rid>/auditor/<uuid:hid>/deliverables/<uuid:did>/filing", auditor.filing),
+    path("v1/reports/<uuid:rid>/auditor/<uuid:hid>/deliverables/<uuid:did>/scan", auditor.scan_deliverable),
+    path("v1/reports/<uuid:rid>/auditor/<uuid:hid>/returns", auditor.seal_returns),
+    path("v1/reports/<uuid:rid>/auditor/<uuid:hid>/manifests/<uuid:mid>", auditor.manifest),
+    path("v1/reports/<uuid:rid>/auditor/<uuid:hid>/recommendations", auditor.recommend),
+    path("v1/reports/<uuid:rid>/auditor/<uuid:hid>/recommendations/<uuid:cid>/triage", auditor.triage),
+    path("v1/evidence-intakes", bulk_intake.collection),
+    path("v1/evidence-intakes/<uuid:sid>", bulk_intake.detail),
+    path("v1/evidence-intakes/<uuid:sid>/history", bulk_intake.history),
+    path("v1/evidence-intakes/<uuid:sid>/items/<uuid:iid>/content", bulk_intake.upload),
+    path("v1/evidence-intakes/<uuid:sid>/items/<uuid:iid>/refresh", bulk_intake.refresh),
+    path("v1/evidence-intakes/<uuid:sid>/items/<uuid:iid>/review", bulk_intake.review),
+    path("v1/evidence-intakes/<uuid:sid>/items/<uuid:iid>/original", bulk_intake.download),
+    path("v1/workspace-setup/discovery",cycle_preparation.discovery),
+    path("v1/audit-cycles/<uuid:cid>/setup-status",cycle_preparation.status),
+    path("v1/audit-cycles/<uuid:cid>/setup-proposals",cycle_preparation.proposals,{'kind':'setup'}),
+    path("v1/audit-cycles/<uuid:cid>/carry-forward-proposals",cycle_preparation.proposals,{'kind':'carry_forward'}),
+    path("v1/audit-cycles/<uuid:cid>/owner-assignment-proposals",cycle_preparation.proposals,{'kind':'owner_assignment'}),
+    path("v1/cycle-preparations/<uuid:pid>",cycle_preparation.detail),
+    path("v1/audit-cycles", audit_cycles.collection),
+    path("v1/audit-cycles/<uuid:cid>", audit_cycles.detail),
+    path("v1/audit-cycles/<uuid:cid>/links", audit_cycles.links),
+    path("v1/audit-cycles/<uuid:cid>/links/<uuid:lid>/revoke", audit_cycles.revoke),
+    path("v1/audit-cycles/<uuid:cid>/history", audit_cycles.history),
+    path("v1/audit-cycles/<uuid:cid>/summary", audit_cycles.summary),
     path("v1/assessments", views.assessments, name="assessments"),
     path("v1/assessments/<str:case_id>", views.assessment, name="assessment"),
     path("v1/assessments/<str:case_id>/", include(case_urls)),

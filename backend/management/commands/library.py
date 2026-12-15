@@ -10,7 +10,7 @@ from backend import library, service
 
 
 class Command(BaseCommand):
-    help = "Import, search or maintain the regulatory library and local workspace grants."
+    help = "Import, search or maintain the regulatory library."
     requires_migrations_checks = True
 
     def add_arguments(self, parser):
@@ -19,13 +19,6 @@ class Command(BaseCommand):
         commands.add_parser("ocr")
         commands.add_parser("search").add_argument("query")
         commands.add_parser("record-revision").add_argument("entry", type=Path)
-        grant = commands.add_parser("grant")
-        grant.add_argument("workspace")
-        grant.add_argument("actor")
-        grant.add_argument("role", choices=["contributor", "reviewer"])
-        revoke = commands.add_parser("revoke")
-        revoke.add_argument("workspace")
-        revoke.add_argument("actor")
 
     def handle(self, *args, **opts):
         # The archive importer commits one verified edition at a time.
@@ -42,10 +35,5 @@ class Command(BaseCommand):
                     library.record_revision(db, json.loads(opts["entry"].read_text(encoding="utf-8-sig")))
                 except (OSError, ValueError) as exc:
                     raise CommandError(str(exc)) from exc
-                return
-            elif action == "grant":
-                return service.issue(db, opts["workspace"], opts["actor"], opts["role"])
-            else:
-                db.execute("DELETE FROM token WHERE workspace=? AND actor=?", (opts["workspace"],opts["actor"]))
                 return
             self.stdout.write(json.dumps(output, indent=2))

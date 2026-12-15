@@ -41,8 +41,7 @@ def artifact_writes():
         for blob in blobs:
             if not m.PrivateBlob.objects.filter(pk=blob.pk).exists():
                 try:
-                    private_storage.verified_bytes(blob,blob.workspace)
-                    private_storage.path_for(blob).unlink()
+                    private_storage.remove(blob,blob.workspace)
                 except (OSError,service.Conflict):
                     from .operational_middleware import logger
                     logger.error(json.dumps(dict(event="analyst_artifact_cleanup_failed",blob_id=str(blob.pk))))

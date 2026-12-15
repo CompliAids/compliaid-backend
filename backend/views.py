@@ -102,16 +102,20 @@ def search(request):
 
 @api("GET")
 def controls(request):
+    return control_catalogue()
+
+
+def control_catalogue():
     from .privacy_sources import SOURCES
     from .catalogue_contracts import REQUIREMENTS, BOUNDARIES, FACTS, FOCUS, PRIMARY
     def contract(control,key):
         kinds=('catalogue_scope','catalogue_population',PRIMARY[control],*FOCUS[key])
-        result={kind:{'fields':list(FACTS[kind]['fields']),'integer_fields':list(FACTS[kind]['ints']),
+        result={kind:{'fields':list(registry.fields_for(control,kind)),'integer_fields':list(FACTS[kind]['ints']),
             'choices':{k:sorted(v) for k,v in FACTS[kind]['choices'].items()}} for kind in kinds}
         if key=='communications_backup':
             from . import continuity_rules as cr
-            result.update({kind:{'fields':list(cr.FIELDS[kind]),'integer_fields':list(cr.COUNTS.get(kind,())),
-                'choices':{k:sorted(v) for k,v in cr.CHOICES.items() if k in cr.FIELDS[kind]}} for kind in cr.COMMON|cr.BACKUP})
+            result.update({kind:{'fields':list(registry.fields_for(control,kind)),'integer_fields':list(cr.COUNTS.get(kind,())),
+                'choices':{k:sorted(v) for k,v in cr.CHOICES.items() if k in registry.fields_for(control,kind)}} for kind in cr.COMMON|cr.BACKUP})
         return result
     return [{**row, "execution_supported":row["id"] in registry.SUPPORTED,
              "requires_reviewed_publication":row["id"] in SOURCES,
@@ -177,8 +181,12 @@ def assessments(request):
         return service.create_case(queries, request.principal, document(request))
     from .delegation import cases_allowed
     from .shared_evidence import dependencies
+    from .audit_cycles import filter_ids
+    cycle_ids = filter_ids(request, "assessment")
+    cycle_ids = set(cycle_ids) if cycle_ids is not None else None
     return [dict(row) for row in queries.execute(
-        "SELECT * FROM assessment WHERE workspace=? ORDER BY rowid", (request.principal["workspace"],)) if cases_allowed(dependencies(row["id"]))]
+        "SELECT * FROM assessment WHERE workspace=? ORDER BY rowid", (request.principal["workspace"],))
+        if (cycle_ids is None or row["id"] in cycle_ids) and cases_allowed(dependencies(row["id"]))]
 
 
 @api("GET",audit=True)

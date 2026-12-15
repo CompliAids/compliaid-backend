@@ -125,6 +125,8 @@ def partners(request,wid):
     if type(uid) is not int: raise Invalid("grantee_user_id must be an account ID.")
     target=get_user_model().objects.filter(pk=uid,is_active=True,accountprofile__email_verified=True).first()
     if not target: raise service.Missing("Verified partner account unavailable")
+    if target.accountprofile.account_type=="external_dpco":
+        raise Invalid("Invite standalone DPCO accounts through the report handoff workflow.")
     if target.is_staff or target.is_superuser: raise Invalid("Platform staff must use the customer-approved support request flow.")
     if target.pk==request.user.pk: raise Invalid("Create partner engagements for a different account.")
     starts,expires=period(body,"partner")
@@ -139,15 +141,21 @@ def partners(request,wid):
 @account_api("GET")
 def mine(request):
     accounts.verified(request.user)
-    return dict(grants=[summary(r) for r in models.AccessGrant.objects.select_related("workspace").filter(grantee=request.user).order_by("-created_at")[:100]])
+    from .engagement_context import discovery
+    rows=models.AccessGrant.objects.select_related("workspace", "signing_handoff").filter(grantee=request.user)
+    if request.user.accountprofile.account_type=='external_dpco': rows=rows.filter(signing_handoff__isnull=False)
+    return dict(grants=[discovery(r) for r in rows.order_by("-created_at")[:100]])
 
 
 @account_api("GET")
 def own_detail(request,gid):
     accounts.verified(request.user)
-    row=models.AccessGrant.objects.select_related("workspace").filter(pk=gid,grantee=request.user).first()
+    row=models.AccessGrant.objects.select_related("workspace", "signing_handoff").filter(pk=gid,grantee=request.user).first()
     if not row: raise service.Missing("Access grant unavailable")
-    return dict(**summary(row),history=list(row.history.order_by("revision").values("revision","action","actor_id","reason","request_id","created_at")))
+    if request.user.accountprofile.account_type=='external_dpco' and not models.DPCOHandoff.objects.filter(grant=row).exists():
+        raise service.Missing("Access grant unavailable")
+    from .engagement_context import discovery
+    return dict(**discovery(row),history=list(row.history.order_by("revision").values("revision","action","actor_id","reason","request_id","created_at")))
 
 
 @account_api("GET","POST")
@@ -184,6 +192,8 @@ def accept(request,gid):
     if request.user.is_staff or request.user.is_superuser: raise PermissionError("Platform staff must use approved support access.")
     row=models.AccessGrant.objects.select_related("workspace").filter(pk=gid,grantee=request.user,kind="partner").first()
     if not row: raise service.Missing("Partner engagement unavailable")
+    if request.user.accountprofile.account_type=='external_dpco' and not models.DPCOHandoff.objects.filter(grant=row).exists():
+        raise PermissionError("Standalone DPCO access requires a report engagement invitation.")
     body=document(request)
     if set(body)!={"base_revision"} or type(body["base_revision"]) is not int or body["base_revision"]!=row.revision:
         raise service.Conflict("Accept the current engagement revision.")
@@ -192,6 +202,8 @@ def accept(request,gid):
     # The customer approval remains valid only while its issuer retains customer authority.
     if not models.Membership.objects.filter(workspace=row.workspace,user=row.approved_by,active=True,role__in=("owner","admin"),user__is_active=True).exists():
         raise service.Conflict("The engagement issuer no longer has customer authority.")
+    from .signatures import validate_handoff
+    validate_handoff(row)
     row.status,row.accepted_at,row.revision="active",timezone.now(),row.revision+1; row.save()
     history_event(row,"accepted",request.user,"Partner accepted the offered scope",request)
     return summary(row)

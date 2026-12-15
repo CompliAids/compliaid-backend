@@ -169,6 +169,10 @@ def graph(wid):
         for ref in version.payload.get("citations",[]):
             if ref["version"] in evidence:
                 evidence[ref["version"]].setdefault("document_inputs",[]).append(dict(input_id=str(version.record_id),revision=version.revision,field=ref["field"]))
+    for version in models.OperationalRecordVersion.objects.filter(record__workspace_id=wid).iterator():
+        for ref in version.payload.get('citations',[]):
+            if ref['version'] in evidence:
+                evidence[ref['version']].setdefault('operational_records',[]).append(dict(record_id=str(version.record_id),revision=version.revision))
     for version in models.WorkspaceDocumentVersion.objects.select_related("inputs").filter(document__workspace_id=wid).iterator():
         for eid in {r["version"] for r in version.inputs.payload.get("citations",[])}:
             if eid in evidence: evidence[eid].setdefault("document_drafts",[]).append(dict(document_id=str(version.document_id),revision=version.revision))
@@ -226,6 +230,77 @@ def graph(wid):
         for eid in family:
             evidence[eid]["evidence_ids"].update(family)
             evidence[eid]["case_ids"].update(cases)
+    # Redacted text remains a sensitive derivative of its exact original. Apply
+    # holds and purge dependency closure to the complete evidence family.
+    adjacent={eid:set(node['evidence_ids']) & evidence.keys() for eid,node in evidence.items()}
+    redactions=list(models.RedactedDerivative.objects.filter(evidence__case__workspace=wid).select_related('source'))
+    for derivative in redactions:
+        left,right=derivative.source.evidence_id,derivative.evidence_id
+        if left in adjacent and right in adjacent: adjacent[left].add(right);adjacent[right].add(left)
+    visited=set()
+    for eid in adjacent:
+        if eid in visited: continue
+        family=set();todo=[eid]
+        while todo:
+            current=todo.pop()
+            if current in family: continue
+            family.add(current);todo.extend(adjacent.get(current,set())-family)
+        visited.update(family)
+        cases=set().union(*(evidence[e]['case_ids'] for e in family))
+        for e in family: evidence[e]['evidence_ids'].update(family);evidence[e]['case_ids'].update(cases)
+    for row in models.AuditorDeliverable.objects.select_related("blob","engagement__handoff__report").filter(
+            engagement__handoff__report__workspace_id=wid,blob__isnull=False).order_by("pk"):
+        report=row.engagement.handoff.report;rid=str(report.pk)
+        exports[str(row.pk)]=dict(kind="auditor_deliverable",target_id=str(row.pk),filename=row.filename,sha256=row.sha256,
+            size=row.size,created=row.created_at.isoformat(),state=row.content_status,blob_id=str(row.blob_id),storage_state=row.blob.state,
+            case_ids={e["snapshot"]["case"]["id"] for e in report.snapshot["assessment_runs"]},evidence_ids=set(report_evidence.get(rid,set())),
+            report_ids={rid},run_ids=set(),fact_references=[],tasks={},extracted_rows=0)
+    for derivative in redactions:
+        target=str(derivative.source.deliverable_id)
+        if target in exports and derivative.evidence_id in evidence:
+            exports[target].setdefault('derivative_evidence_ids',set()).add(derivative.evidence_id)
+            exports[target]['evidence_ids'].update(evidence[derivative.evidence_id]['evidence_ids'])
+            evidence[derivative.evidence_id]['report_ids'].update(exports[target]['report_ids'])
+    for proposal in models.CyclePreparation.objects.filter(workspace_id=wid,kind='carry_forward').iterator():
+        for item in proposal.payload.get('preview',{}).get('items',[]):
+            eid=item.get('source',{}).get('id') if item.get('kind')=='evidence' else None
+            if eid in evidence:
+                evidence[eid].setdefault('cycle_preparations',[]).append(dict(id=str(proposal.pk),revision=proposal.revision,status=proposal.status,sha256=proposal.sha256))
+    for sub in models.AuditorResubmission.objects.filter(artifact__engagement__handoff__report__workspace_id=wid).select_related("artifact__engagement"):
+        if sub.evidence_id in evidence:
+            evidence[sub.evidence_id]["report_ids"].add(str(sub.artifact.engagement.handoff.report_id))
+            evidence[sub.evidence_id].setdefault("auditor_resubmissions",[]).append(dict(id=str(sub.pk),sha256=sub.sha256))
+    for task in models.AuditorTask.objects.filter(workspace_id=wid).prefetch_related('events'):
+        refs=list(task.submission.get('evidence',[]))
+        for event in task.events.all(): refs.extend(event.data.get('submission',{}).get('evidence',[]))
+        for ref in refs:
+            if ref['evidence_id'] in evidence:
+                node=evidence[ref['evidence_id']]
+                node['tasks']['auditor:'+str(task.pk)]=task.revision
+                if task.source.get('report_id'): node['report_ids'].add(task.source['report_id'])
+    for item in models.EvidenceIntakeItem.objects.filter(intake__workspace_id=wid, evidence_id__in=evidence).order_by("pk"):
+        evidence[item.evidence_id].setdefault("intake_references", []).append(dict(intake_id=str(item.intake_id),
+            item_id=str(item.pk), revision=item.revision, observation_hash=item.observation_hash))
+    # Returned originals may also be copied into newer audit packs and workspace exports.
+    for report in models.ComplianceReport.objects.filter(workspace_id=wid).iterator(chunk_size=1):
+        refs={r['id'] for record in report.snapshot.get('record_coverage',{}).get('auditor_records',[]) for r in record['files']}
+        if not refs: continue
+        for target in refs:
+            if target in exports: exports[target]['report_ids'].add(str(report.pk))
+        for node in exports.values():
+            if node['kind']=='audit_pack' and str(report.pk) in node['report_ids']: node['returned_ids']=refs
+    for pack in models.WorkspaceExport.objects.filter(workspace_id=wid):
+        if str(pack.pk) in exports: exports[str(pack.pk)]['returned_ids']=set(pack.inventory.get('included_auditor_deliverable_ids',[]))
+    # Associations are disclosed and fingerprinted; they are not implicit legal holds.
+    for link in models.AuditCycleLink.objects.filter(cycle__workspace_id=wid).select_related("cycle").order_by("pk"):
+        ref = dict(cycle_id=str(link.cycle_id), link_id=str(link.pk), revision=link.cycle.revision,
+            state=link.cycle.state, active=link.revoked_at is None)
+        if link.evidence_id in evidence:
+            evidence[link.evidence_id].setdefault("audit_cycles", []).append(ref)
+        if link.report_id:
+            for node in exports.values():
+                if str(link.report_id) in node["report_ids"]:
+                    node.setdefault("audit_cycles", []).append(ref)
     return evidence, exports, report_evidence
 
 
@@ -244,7 +319,7 @@ def blockers(node, policy, active_holds, report_evidence, allow_marked=False):
     result = []
     if not policy["enabled"]:
         result.append("policy_disabled")
-    days = policy["evidence_days" if node["kind"] == "evidence" else "export_days"]
+    days = policy["evidence_days" if node["kind"] in ("evidence","auditor_deliverable") else "export_days"]
     created, eligible_on = age_info(node["created"], days)
     if days is None:
         result.append("no_retention_period")
@@ -290,13 +365,18 @@ def manifest(wid, selected):
     if set(selected["evidence_ids"])-evidence.keys() or set(selected["export_ids"])-exports.keys():
         raise service.Missing("A selected resource is outside this workspace or unavailable.")
     expanded=set(selected["evidence_ids"])
-    for eid in selected["evidence_ids"]:
+    for selected_export in selected['export_ids']:
+        expanded.update(exports[selected_export].get('derivative_evidence_ids',set()))
+    for eid in list(expanded):
         expanded.update(evidence[eid]["evidence_ids"])
     selected=dict(selected,evidence_ids=sorted(expanded))
     export_ids = set(selected["export_ids"])
     for pid, node in exports.items():
         if node["state"] != "purged" and node["evidence_ids"] & set(selected["evidence_ids"]):
             export_ids.add(pid)
+    selected_returns={p for p in export_ids if exports[p]['kind']=='auditor_deliverable'}
+    for pid,node in exports.items():
+        if node['state']!='purged' and node.get('returned_ids',set()) & selected_returns: export_ids.add(pid)
     # A workspace ZIP can contain cached audit-pack ZIPs, including packs with no evidence.
     for pack in models.WorkspaceExport.objects.filter(workspace_id=wid).exclude(content_status__in=("not_generated", "purged")):
         if (set(pack.inventory.get("included_audit_pack_ids", [])) | set(pack.inventory.get("included_analyst_artifact_ids", []))) & export_ids:
@@ -312,6 +392,11 @@ def manifest(wid, selected):
             report_ids=sorted(node["report_ids"]), evidence_ids=sorted(node["evidence_ids"]),
             confirmed_fact_revisions=node["fact_references"], task_revisions=dict(sorted(node["tasks"].items())))
         if node.get("requirement_links"): refs["requirement_links"]=node["requirement_links"]
+        if node.get("audit_cycles"): refs["audit_cycles"]=node["audit_cycles"]
+        if node.get("intake_references"): refs["intake_references"]=node["intake_references"]
+        if node.get("auditor_resubmissions"): refs["auditor_resubmissions"]=node["auditor_resubmissions"]
+        if node.get('cycle_preparations'): refs['cycle_preparations']=node['cycle_preparations']
+        if node.get('returned_ids'): refs['returned_document_ids']=sorted(node['returned_ids'])
         if node.get("requirement_reviews"): refs["requirement_reviews"]=node["requirement_reviews"]
         if node.get("document_inputs"): refs["document_inputs"]=node["document_inputs"]
         if node.get("document_drafts"): refs["document_drafts"]=node["document_drafts"]
@@ -433,6 +518,8 @@ def live(job):
 def record_for(kind, target, wid):
     if kind == "evidence":
         row = models.Evidence.objects.select_related("blob", "case").filter(pk=target, case__workspace=str(wid)).first()
+    elif kind == "auditor_deliverable":
+        row = models.AuditorDeliverable.objects.select_related("blob").filter(pk=target,engagement__handoff__report__workspace_id=wid).first()
     elif kind == "workspace_export":
         row = models.WorkspaceExport.objects.select_related("blob").filter(pk=target, workspace_id=wid).first()
     elif kind == "analyst_artifact":
@@ -519,15 +606,12 @@ def delete_item(job, item_id):
         if item.blob.workspace != str(current.workspace_id) or item.blob.state != "purging" or item.blob.sha256 != item.sha256:
             raise jobs.JobFailure("purge_integrity", retryable=True, auto_retry=False)
         try:
-            path = private_storage.path_for(item.blob)
-            if path.exists():
-                private_storage.verified_bytes(item.blob, str(current.workspace_id))
+            def before_delete():
                 if current.lease_until <= timezone.now():
                     raise jobs.LostLease()
                 from . import recovery_journal
                 recovery_journal.record("purge_deleted", recovery_journal.target(item.kind, row, current.workspace_id))
-                path.unlink()  # Only the validated opaque single-file path; never a recursive delete.
-                present = True
+            present = private_storage.remove(item.blob, str(current.workspace_id), before_delete=before_delete)
         except OSError as exc:
             raise jobs.JobFailure("purge_storage_unavailable", retryable=True) from exc
         except service.Conflict as exc:
@@ -540,7 +624,7 @@ def delete_item(job, item_id):
         row.original, row.status, row.purged_at = b"", "purged", now
         row.save(update_fields=["original", "status", "purged_at"])
         models.Exhibit.objects.filter(version_id=row.pk).delete()
-    elif item.kind in ("workspace_export","analyst_artifact"):
+    elif item.kind in ("workspace_export","analyst_artifact","auditor_deliverable"):
         row.content_status, row.purged_at = "purged", now
         row.save(update_fields=["content_status", "purged_at"])
     else:

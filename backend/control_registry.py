@@ -1,16 +1,45 @@
 """Executable control catalogue, shared by intake, planning, queues and reporting."""
 from . import iam_rules, assurance_rules, privacy_rules, processing_rules, dpia_rules, processor_rules, incident_rules, security_rules, continuity_rules, catalogue_rules
+from .evidence import Invalid
 
 MODULES = {"C09":iam_rules, "C17":iam_rules, "C14":assurance_rules, "C15":assurance_rules,
            "C12":continuity_rules,"C27":continuity_rules,"C10":security_rules,"C26":security_rules,"C06":privacy_rules,"C07":privacy_rules,"C02":processing_rules,"C03":dpia_rules,"C04":processor_rules,"C11":incident_rules}
 PROVISIONS = {**iam_rules.PROVISIONS, **assurance_rules.PROVISIONS}
+if set(MODULES) & set(catalogue_rules.REQUIREMENTS):
+    raise RuntimeError("Catalogue controls must not replace specialised control modules")
 MODULES.update({control:catalogue_rules for control in catalogue_rules.REQUIREMENTS})
 SUPPORTED = frozenset(PROVISIONS)|frozenset(MODULES)
-FIELDS = {**iam_rules.FIELDS, **assurance_rules.FIELDS, **privacy_rules.FIELDS, **processing_rules.FIELDS, **dpia_rules.FIELDS, **processor_rules.FIELDS, **incident_rules.FIELDS, **security_rules.FIELDS, **continuity_rules.FIELDS}
-KINDS = {**iam_rules.KINDS, **assurance_rules.KINDS, **privacy_rules.KINDS, **processing_rules.KINDS, **dpia_rules.KINDS, **processor_rules.KINDS, **incident_rules.KINDS, **security_rules.KINDS, **continuity_rules.KINDS}
-FIELDS.update(catalogue_rules.FIELDS)
-KINDS.update(catalogue_rules.KINDS)
-PREPERIOD = assurance_rules.PREPERIOD|privacy_rules.PREPERIOD
+# C08 is an independent contract, never inferred by subtracting other modules' kinds.
+C08_FIELDS = {
+    "licence": ("class",), "schedule": ("cadence",), "full_roster": (),
+    "grant": ("account", "permission"), "decision": ("account", "permission", "action", "reason", "reviewer"),
+    "ticket_closed": ("account", "permission"), "effective_state": ("account", "permission", "state"),
+    "role_ended": ("account", "permission"), "review_skipped": ("reason",),
+}
+# Explicit reuse only: the receiving module still validates its own requirements.
+SHARED_FIELDS = {"licence": C08_FIELDS["licence"],
+                 "processing_activity": processing_rules.FIELDS["processing_activity"]}
+KINDS = {"C08": frozenset(C08_FIELDS),
+         **{control: frozenset(module.KINDS[control]) for control, module in MODULES.items()}}
+KNOWN_KINDS = frozenset().union(*KINDS.values())
+
+
+def fields_for(control, kind):
+    """Resolve by (control, kind); no global last-writer-wins field dictionary."""
+    if kind not in KINDS.get(control, ()):
+        raise Invalid("Fact kind does not belong to this assessment control")
+    if control == "C08":
+        return C08_FIELDS[kind]
+    fields = MODULES[control].FIELDS
+    if kind in fields:
+        return fields[kind]
+    return SHARED_FIELDS[kind]
+
+
+def allows_preperiod(control, kind):
+    # Only the selected module may grant an exception, and only for its own kinds.
+    return (kind in KINDS.get(control, ()) and control in MODULES
+            and kind in getattr(MODULES[control], "PREPERIOD", ()))
 
 
 def applicability(control):

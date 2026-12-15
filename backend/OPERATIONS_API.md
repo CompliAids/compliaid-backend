@@ -109,9 +109,9 @@ Configure positive deployment values:
 | `MONITOR_RECOVERY_DAYS` | 7 days |
 | `MONITOR_MIN_FREE_BYTES` | 104857600 (100 MiB) |
 | `MONITOR_ERROR_THRESHOLD` | 5 application 5xx responses in five minutes |
-| `MONITOR_SCANNER_TIMEOUT` | 3 seconds |
+| `MONITOR_SCANNER_TIMEOUT` | 5 seconds, clamd total readiness budget (maximum 60) |
 
-Probe intervals should accommodate the scanner timeout. Recovery recency reports recorded successful operations; it does not replace fresh [backup/restore integrity checks](RECOVERY_API.md). Migration leaves existing workspaces active and all incident controls unpaused.
+Probe intervals should accommodate the selected adapter. Clamd readiness requires both PING/PONG and a harmless streamed scan within one deadline. Standalone clamscan readiness has its own `CLAMSCAN_HEALTH_TIMEOUT` (90 seconds), with a process-local 15-second readiness cache and one cold probe at a time. Upload verdicts are never cached. Use the daemon adapter for short readiness budgets; liveness remains separate. See [scanner configuration](SCANNER_CONFIGURATION.md). Recovery recency reports recorded successful operations; it does not replace fresh [backup/restore integrity checks](RECOVERY_API.md). Migration leaves existing workspaces active and all incident controls unpaused.
 
 ## Automated checks
 

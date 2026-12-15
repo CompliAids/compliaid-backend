@@ -5,6 +5,7 @@ from django.db import transaction
 from django.http import JsonResponse
 
 from . import models, security
+from .proxy import client_ip
 
 
 class SecurityMiddleware:
@@ -40,7 +41,9 @@ class SecurityMiddleware:
     def preflight(self,request):
         path=request.path_info.rstrip("/")
         if path in ("/health/live","/health/ready"): return None
-        if settings.SECURITY_PRODUCTION and request.headers.get("Authorization","").startswith("Bearer ") and not request.user.is_authenticated:
+        # Bearer credentials are retired in every environment, even alongside a session.
+        auth_scheme=request.headers.get("Authorization","").split(None,1)
+        if auth_scheme and auth_scheme[0].casefold()=="bearer":
             return JsonResponse(dict(error="Use an authenticated account session."),status=401)
         if request.user.is_authenticated:
             row=security.device(request.user)
@@ -55,7 +58,7 @@ class SecurityMiddleware:
                     return JsonResponse(dict(error="Enrol MFA before using privileged APIs.",mfa_enrolment_required=True),status=403)
         category=security.category(request)
         if category and (request.user.is_authenticated or category=="auth" or settings.LOCAL_DEV):
-            identity="user:"+str(request.user.pk) if request.user.is_authenticated else "ip:"+request.META.get("REMOTE_ADDR","")
+            identity="user:"+str(request.user.pk) if request.user.is_authenticated else "ip:"+client_ip(request)
             limit,seconds=settings.SECURITY_API_LIMITS[category]
             retry=security.consume_quota(category+":"+identity,limit,seconds)
             if retry: return security.quota_response(request,category,retry)

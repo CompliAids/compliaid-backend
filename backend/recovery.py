@@ -21,8 +21,10 @@ from .evidence import string
 
 
 def roots():
+    from .storage_backends import local_recovery_root
     values = [journal.safe_root(getattr(settings, name)) for name in
-        ("RECOVERY_BACKUP_ROOT", "RECOVERY_JOURNAL_ROOT", "RECOVERY_RESTORE_ROOT", "PRIVATE_DOCUMENT_ROOT")]
+        ("RECOVERY_BACKUP_ROOT", "RECOVERY_JOURNAL_ROOT", "RECOVERY_RESTORE_ROOT")]
+    values.append(local_recovery_root())
     if any(a == b or a.is_relative_to(b) or b.is_relative_to(a) for i,a in enumerate(values) for b in values[i+1:]):
         journal.fail("recovery_roots_must_be_separate")
     return values
@@ -63,6 +65,8 @@ def copy_verified(source, destination, digest, size):
 
 
 def object_inventory(db, private_root, copy_to=None):
+    if db.execute("SELECT 1 FROM backend_privateblob WHERE storage_backend<>'local' LIMIT 1").fetchone():
+        journal.fail("recovery_storage_backend_unsupported")
     output = []
     for row in db.execute("SELECT id,workspace,object_key,sha256,size,state FROM backend_privateblob ORDER BY id"):
         identity, workspace, key, digest, size, state = row
@@ -90,6 +94,7 @@ def integrity(db):
         "SELECT 1 FROM evidence e JOIN assessment a ON a.id=e.case_id JOIN backend_privateblob b ON b.id=e.blob_id WHERE a.workspace<>b.workspace LIMIT 1",
         "SELECT 1 FROM backend_auditpack p JOIN backend_compliancereport r ON r.id=p.report_id JOIN backend_privateblob b ON b.id=p.blob_id WHERE replace(b.workspace,'-','')<>r.workspace_id LIMIT 1",
         "SELECT 1 FROM backend_workspaceexport p JOIN backend_privateblob b ON b.id=p.blob_id WHERE replace(b.workspace,'-','')<>p.workspace_id LIMIT 1",
+        "SELECT 1 FROM backend_auditordeliverable d JOIN backend_auditorengagement e ON e.handoff_id=d.engagement_id JOIN backend_dpcohandoff h ON h.id=e.handoff_id JOIN backend_compliancereport r ON r.id=h.report_id JOIN backend_privateblob b ON b.id=d.blob_id WHERE replace(b.workspace,'-','')<>r.workspace_id LIMIT 1",
     )
     if any(db.execute(sql).fetchone() for sql in queries):
         journal.fail("recovery_workspace_isolation")
@@ -125,7 +130,8 @@ def backup_platform(reason, actor="operator"):
                         target.execute("PRAGMA journal_mode=DELETE")
             with db_open(destination/"database.sqlite3") as snapshot:
                 integrity(snapshot)
-                objects = object_inventory(snapshot, settings.PRIVATE_DOCUMENT_ROOT, destination)
+                from .storage_backends import local_recovery_root
+                objects = object_inventory(snapshot, local_recovery_root(), destination)
                 schema = migrations(snapshot)
             digest, size = journal.file_hash(destination/"database.sqlite3")
             manifest = dict(schema="platform-backup/1", id=str(row.pk), created_at=row.created_at.isoformat(),
@@ -260,7 +266,7 @@ def reconcile(db, private_root, events):
 
     def mark(kind, identity, state, expected=None):
         table, status, digest = ("evidence","status","digest") if kind == "evidence" else (
-            "backend_auditpack" if kind == "audit_pack" else "backend_analystartifact" if kind=="analyst_artifact" else "backend_workspaceexport","content_status","sha256")
+            "backend_auditpack" if kind == "audit_pack" else "backend_analystartifact" if kind=="analyst_artifact" else "backend_auditordeliverable" if kind=="auditor_deliverable" else "backend_workspaceexport","content_status","sha256")
         identity = identity if kind == "evidence" else UUID(identity).hex
         row = db.execute(f"SELECT blob_id,{digest},{status} FROM {table} WHERE id=?",(identity,)).fetchone()
         if not row: return
@@ -273,6 +279,8 @@ def reconcile(db, private_root, events):
                 scope = str(UUID(db.execute("SELECT r.workspace_id FROM backend_compliancereport r JOIN backend_auditpack p ON p.report_id=r.id WHERE p.id=?",(identity,)).fetchone()[0]))
             elif kind == "analyst_artifact":
                 scope = str(UUID(db.execute("SELECT r.workspace_id FROM backend_analystrun r JOIN backend_analystartifact a ON a.run_id=r.id WHERE a.id=?",(identity,)).fetchone()[0]))
+            elif kind == "auditor_deliverable":
+                scope=str(UUID(db.execute("SELECT r.workspace_id FROM backend_compliancereport r JOIN backend_dpcohandoff h ON h.report_id=r.id JOIN backend_auditorengagement e ON e.handoff_id=h.id JOIN backend_auditordeliverable d ON d.engagement_id=e.handoff_id WHERE d.id=?",(identity,)).fetchone()[0]))
             else:
                 scope = str(UUID(db.execute("SELECT workspace_id FROM backend_workspaceexport WHERE id=?",(identity,)).fetchone()[0]))
             if scope != expected["workspace_id"]:
@@ -337,6 +345,13 @@ def reconcile(db, private_root, events):
     for table in ("backend_documentinput","backend_workspacedocument"):
         db.execute(f"UPDATE {table} SET review_epoch=review_epoch+1")
     counts["document_approvals_withdrawn"]=document_resets
+    # Restores never revive an old privacy closure or silently restart source polling.
+    db.execute("""INSERT INTO backend_operationalrecordversion(record_id,revision,payload,sha256,actor_id,created_at)
+        SELECT r.id,r.revision+1,v.payload,v.sha256,v.actor_id,? FROM backend_operationalrecord r
+        JOIN backend_operationalrecordversion v ON v.record_id=r.id AND v.revision=r.revision
+        WHERE r.status IN ('closed','awaiting_review')""",(now,))
+    counts['operational_reviews_reset']=db.execute("UPDATE backend_operationalrecord SET status='open',revision=revision+1 WHERE status IN ('closed','awaiting_review')").rowcount
+    db.execute("UPDATE backend_regulatorywatch SET active=0")
     db.execute("UPDATE backend_analystrun SET review_epoch=review_epoch+1")
     db.execute("UPDATE backend_analystlease SET token=NULL,expires_at=NULL")
     counts["analyst_reviews_reset"]=db.execute("SELECT COUNT(*) FROM backend_analystrun").fetchone()[0]
@@ -349,7 +364,7 @@ def reconcile(db, private_root, events):
     counts["requirement_reviews_reset"]=len(requirements)
     db.execute("DELETE FROM backend_mfarecoverycode")
     db.execute("UPDATE backend_mfadevice SET enabled=0,revision=revision+1,encrypted_secret='',pending_secret='',pending_until=NULL,last_counter=-1")
-    for table in ("django_session","backend_accountsession","backend_accountaction","token"):
+    for table in ("django_session","backend_accountsession","backend_accountaction"):
         db.execute("DELETE FROM "+table)
     db.execute("UPDATE backend_workspaceinvitation SET revoked_at=COALESCE(revoked_at,?)",(now,))
     db.execute("UPDATE backend_reportdownloadgrant SET revoked_at=COALESCE(revoked_at,?)",(now,))
@@ -357,7 +372,23 @@ def reconcile(db, private_root, events):
     db.execute("UPDATE backend_jobattempt SET outcome='cancelled',error_code='recovery_reset',finished_at=? WHERE outcome='running'",(now,))
     db.execute("UPDATE backend_notificationemail SET status='cancelled',last_error='recovery_reset' WHERE status IN ('pending','failed')")
     db.execute("UPDATE backend_notificationpreference SET email_enabled=0")
-    db.execute("UPDATE backend_privateblob SET state=CASE WHEN state IN ('purging','purged','held','infected') THEN state WHEN purpose='evidence' THEN 'quarantined' ELSE state END,scan_token=NULL,scan_revision=scan_revision+1")
+    db.execute("UPDATE backend_signingkey SET revoked_at=COALESCE(revoked_at,?),revocation_reason=CASE WHEN revoked_at IS NULL THEN 'Recovery requires fresh key enrolment' ELSE revocation_reason END",(now,))
+    db.execute("UPDATE backend_signingchallenge SET used_at=COALESCE(used_at,?)",(now,))
+    db.execute("UPDATE backend_signinginvitationemail SET status='cancelled',error_code='recovery_reset' WHERE status IN ('pending','failed')")
+    db.execute("""INSERT INTO backend_auditsignaturerevocation(signature_id,actor_id,reason,created_at)
+        SELECT s.id,NULL,'Recovery requires a new reviewed report and fresh signatures',? FROM backend_auditsignature s
+        WHERE NOT EXISTS(SELECT 1 FROM backend_auditsignaturerevocation r WHERE r.signature_id=s.id)""",(now,))
+    db.execute("UPDATE backend_privateblob SET state=CASE WHEN state IN ('purging','purged','held','infected') THEN state WHEN purpose IN ('evidence','dpco_deliverable') THEN 'quarantined' ELSE state END,scan_token=NULL,scan_revision=scan_revision+1")
+    db.execute("UPDATE backend_auditordeliverable SET content_status='recovery_review' WHERE content_status='available'")
+    db.execute("UPDATE backend_cyclepreparation SET status='cancelled',revision=revision+1 WHERE status='proposed'")
+    db.execute("""INSERT INTO backend_cyclepreparationevent(preparation_id,revision,action,actor_id,reason,data,created_at)
+        SELECT id,revision,'recovery_cancelled',NULL,'Restore requires a fresh reviewed preparation','{}',?
+        FROM backend_cyclepreparation WHERE status='cancelled' AND NOT EXISTS
+        (SELECT 1 FROM backend_cyclepreparationevent e WHERE e.preparation_id=backend_cyclepreparation.id AND e.revision=backend_cyclepreparation.revision)""",(now,))
+    db.execute("UPDATE backend_dpcoemailinvitation SET status='revoked',revision=revision+1 WHERE status!='revoked'")
+    db.execute("UPDATE backend_dpcoemaildelivery SET status='cancelled',error_code='recovery_reset' WHERE status IN ('pending','failed')")
+    db.execute("UPDATE backend_contentriskobservation SET rules_version='recovery-review-required'")
+    db.execute("UPDATE backend_redactedderivative SET approved_by_id=NULL,approved_at=NULL,approval_reason='Recovery requires fresh independent approval'")
     for table in ("backend_recoverybackup","backend_recoverycheck"):
         db.execute(f"UPDATE {table} SET status='failed',error_code='recovery_interrupted',completed_at=? WHERE status='running'",(now,))
     operational = {}

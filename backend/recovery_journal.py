@@ -87,9 +87,10 @@ def baseline():
         ("audit_pack", models.AuditPack.objects.filter(content_status__in=("purging", "purged")).select_related("report").defer("archive")),
         ("workspace_export", models.WorkspaceExport.objects.filter(content_status__in=("purging", "purged"))),
         ("analyst_artifact", models.AnalystArtifact.objects.filter(content_status__in=("purging", "purged")).select_related("run")),
+        ("auditor_deliverable",models.AuditorDeliverable.objects.filter(content_status__in=("purging","purged")).select_related("engagement__handoff__report")),
     ):
         for row in qs:
-            wid = row.case.workspace if kind == "evidence" else row.report.workspace_id if kind == "audit_pack" else row.run.workspace_id if kind == "analyst_artifact" else row.workspace_id
+            wid = row.case.workspace if kind == "evidence" else row.report.workspace_id if kind == "audit_pack" else row.run.workspace_id if kind == "analyst_artifact" else row.engagement.handoff.report.workspace_id if kind=="auditor_deliverable" else row.workspace_id
             tombstones.append(dict(**target(kind, row, wid), state=row.status if kind == "evidence" else row.content_status))
     return dict(controls=list(models.OperationalControl.objects.values("scope","service","revision","paused")),
         workspaces=[workspace_payload(w) for w in models.Workspace.objects.exclude(state="active")],

@@ -54,10 +54,211 @@ class RecoveryTests(PrivateStorageTestMixin, TransactionTestCase):
     def backup(self):
         return recovery.backup_platform("Fictional recovery drill","test-operator")
 
+    def test_audit_cycle_history_restores_without_resurrecting_deleted_evidence(self):
+        cycle=models.AuditCycle.objects.create(workspace=self.workspace,name="Historical audit",start="2026-01-01",
+            end="2026-12-31",state="closed",revision=2,created_by="fixture")
+        link=models.AuditCycleLink.objects.create(cycle=cycle,evidence=self.evidence,
+            snapshot=dict(id=self.evidence.pk,sha256=self.evidence.digest,version=1),reason="Historical selection",linked_by="fixture")
+        models.AuditCycleEvent.objects.create(cycle=cycle,revision=2,action="closed",actor="fixture",reason="Reviewed closure",data={})
+        backup=self.backup()
+        self.queue_purge()
+        self.assertEqual(jobs.perform_one("fixture",self.workspace.pk),"succeeded")
+        row,root=self.prepared(backup)
+        with recovery.db_open(root/"database.sqlite3") as db:
+            self.assertEqual(db.execute("SELECT state,revision FROM backend_auditcycle WHERE id=?",(cycle.pk.hex,)).fetchone(),("closed",2))
+            stored=db.execute("SELECT evidence_id,snapshot FROM backend_auditcyclelink WHERE id=?",(link.pk.hex,)).fetchone()
+            self.assertEqual(stored[0],self.evidence.pk)
+            self.assertEqual(json.loads(stored[1])["sha256"],self.evidence.digest)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM backend_auditcycleevent WHERE cycle_id=?",(cycle.pk.hex,)).fetchone()[0],1)
+            self.assertEqual(db.execute("SELECT status,length(original) FROM evidence WHERE id=?",(self.evidence.pk,)).fetchone(),("purged",0))
+        self.assertFalse((root/"private-documents"/self.blob.object_key).exists())
+        self.assertEqual(recovery.check_restore(row.pk)["status"],"verified")
+
+    def test_intake_receipts_restore_without_resurrecting_deleted_content(self):
+        intake=models.EvidenceIntake.objects.create(workspace=self.workspace,title="Historical intake",request_key="recovery-intake",
+            request_hash="a"*64,created_by=self.owner)
+        item=models.EvidenceIntakeItem.objects.create(intake=intake,client_ref="file1",assessment=self.case,
+            filename=self.evidence.filename,sha256=self.evidence.digest,size=len(self.data),control_id="C08",
+            period_start="2026-04-01",period_end="2026-06-30",scope_snapshot={},state="accepted",evidence=self.evidence,
+            receipt=dict(evidence_id=self.evidence.pk,sha256=self.evidence.digest),uploaded_by=self.owner)
+        models.EvidenceIntakeEvent.objects.create(intake=intake,item=item,action="upload_accepted",actor=self.owner,data={})
+        models.EvidenceIntakeReview.objects.create(item=item,revision=1,evidence=self.evidence,sha256=self.evidence.digest,
+            observation_hash="b"*64,outcome="needs_clarification",reason="Historical pending review",reviewer=self.operator)
+        backup=self.backup()
+        self.queue_purge();self.assertEqual(jobs.perform_one("fixture",self.workspace.pk),"succeeded")
+        row,root=self.prepared(backup)
+        with recovery.db_open(root/"database.sqlite3") as db:
+            self.assertEqual(db.execute("SELECT evidence_id FROM backend_evidenceintakeitem WHERE id=?",(item.pk.hex,)).fetchone()[0],self.evidence.pk)
+            self.assertEqual(db.execute("SELECT outcome FROM backend_evidenceintakereview WHERE item_id=?",(item.pk.hex,)).fetchone()[0],"needs_clarification")
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM backend_evidenceintakeevent WHERE intake_id=?",(intake.pk.hex,)).fetchone()[0],1)
+            self.assertEqual(db.execute("SELECT status,length(original) FROM evidence WHERE id=?",(self.evidence.pk,)).fetchone(),("purged",0))
+        self.assertFalse((root/"private-documents"/self.blob.object_key).exists())
+        self.assertEqual(recovery.check_restore(row.pk)["status"],"verified")
+
+    def test_restored_operations_require_fresh_review_and_polling_stays_disabled(self):
+        today=timezone.localdate()
+        record=models.OperationalRecord.objects.create(workspace=self.workspace,kind='consent',reference='fictional-restore-consent',
+            owner=self.owner,created_by=self.owner,due_date=today,revision=1,status='closed')
+        payload=dict(data={},citations=[],reason='Fictional closed metadata for restore reset')
+        models.OperationalRecordVersion.objects.create(record=record,revision=1,payload=payload,sha256=service.digest(service.canonical(payload).encode()),actor=self.owner)
+        watch=models.RegulatoryWatch.objects.create(workspace=self.workspace,owner=self.owner,created_by=self.owner,url='https://ndpc.gov.ng/test.pdf',title='Fictional watch')
+        result,root=self.prepared(self.backup())
+        from contextlib import closing
+        with closing(sqlite3.connect(root/'database.sqlite3')) as db:
+            state,revision=db.execute('SELECT status,revision FROM backend_operationalrecord WHERE id=?',(record.pk.hex,)).fetchone()
+            self.assertEqual((state,revision),('open',2))
+            self.assertEqual(db.execute('SELECT count(*) FROM backend_operationalrecordversion WHERE record_id=?',(record.pk.hex,)).fetchone()[0],2)
+            self.assertEqual(db.execute('SELECT active FROM backend_regulatorywatch WHERE id=?',(watch.pk.hex,)).fetchone()[0],0)
+        record.refresh_from_db();watch.refresh_from_db()
+        self.assertEqual(record.status,'closed');self.assertTrue(watch.active)
+
     def prepared(self,backup):
         row=recovery.check_backup(backup.pk,prepare=True,reason="Fictional recovery drill")
         self.assertEqual(row.status,"prepared")
         return row,recovery.folder("RECOVERY_RESTORE_ROOT",row.pk)
+
+    def test_restore_revokes_signing_keys_signatures_challenges_and_invitation_outbox(self):
+        from backend import signature_format as fmt
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        private=Ed25519PrivateKey.generate();public=fmt.b64(private.public_key().public_bytes_raw())
+        key=models.SigningKey.objects.create(user=self.owner,label='Fictional backup signer',public_key=public,fingerprint=fmt.digest(private.public_key().public_bytes_raw()),mfa_revision=1)
+        payload=dict(schema='compliaid-signature/1',algorithm='Ed25519',purpose='internal',key_fingerprint=key.fingerprint)
+        report=models.ComplianceReport.objects.create(workspace=self.workspace,title='Fictional restore signing metadata',request_hash=uuid4().hex,snapshot={},snapshot_sha256='a'*64,created_by='fixture')
+        challenge=models.SigningChallenge.objects.create(actor=self.owner,purpose='internal',key=key,report=report,payload=payload,payload_sha256=fmt.digest(fmt.encoded(payload)),session_binding='fictional-session-hash',expires_at=timezone.now()+timedelta(minutes=5))
+        proof=fmt.envelope(payload,public,fmt.b64(private.sign(fmt.encoded(payload))))
+        signature=models.AuditSignature.objects.create(report=report,actor=self.owner,key=key,challenge=challenge,kind='internal',payload=payload,signature=proof['signature'],public_key=public,sha256=proof['sha256'])
+        grant=models.AccessGrant.objects.create(workspace=self.workspace,grantee=self.operator,kind='partner',status='offered',permissions=['signatures.read'],scope={'assessment_ids':[self.case.pk]},starts_at=timezone.now(),expires_at=timezone.now()+timedelta(hours=1),reason='Fictional restore-only engagement',reference='fixture',created_by=self.owner,approved_by=self.owner)
+        handoff=models.DPCOHandoff.objects.create(report=report,internal_signature=signature,grant=grant,identity={},created_by=self.owner)
+        email=models.SigningInvitationEmail.objects.create(handoff=handoff)
+        backup=self.backup()
+        # A later revocation cannot be undone by restoring the earlier coordinated backup.
+        key.revoked_at=timezone.now();key.save(update_fields=['revoked_at'])
+        result,root=self.prepared(backup)
+        with recovery.db_open(root/'database.sqlite3') as db:
+            self.assertIsNotNone(db.execute('SELECT revoked_at FROM backend_signingkey WHERE id=?',(key.pk.hex,)).fetchone()[0])
+            self.assertIsNotNone(db.execute('SELECT used_at FROM backend_signingchallenge WHERE id=?',(challenge.pk.hex,)).fetchone()[0])
+            self.assertEqual(db.execute('SELECT count(*) FROM backend_auditsignaturerevocation WHERE signature_id=?',(signature.pk.hex,)).fetchone()[0],1)
+            self.assertEqual(db.execute('SELECT status FROM backend_signinginvitationemail WHERE id=?',(email.pk,)).fetchone()[0],'cancelled')
+            self.assertEqual(db.execute('SELECT status FROM backend_accessgrant WHERE id=?',(grant.pk.hex,)).fetchone()[0],'revoked')
+        self.assertFalse(models.AuditSignatureRevocation.objects.exists())
+        email.refresh_from_db();self.assertEqual(email.status,'pending')
+
+    def returned_document_fixture(self):
+        from backend import signature_format as fmt
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        private=Ed25519PrivateKey.generate();public=fmt.b64(private.public_key().public_bytes_raw())
+        key=models.SigningKey.objects.create(user=self.owner,label='Fictional return recovery signer',public_key=public,fingerprint=fmt.digest(private.public_key().public_bytes_raw()),mfa_revision=1)
+        payload=dict(schema='compliaid-signature/1',algorithm='Ed25519',purpose='internal',key_fingerprint=key.fingerprint)
+        snapshot=dict(evidence=[],assessment_runs=[])
+        report=models.ComplianceReport.objects.create(workspace=self.workspace,title='Fictional returned-document recovery metadata',request_hash=uuid4().hex,
+            snapshot=snapshot,snapshot_sha256=service.digest(service.canonical(snapshot).encode()),created_by='fixture')
+        challenge=models.SigningChallenge.objects.create(actor=self.owner,purpose='internal',key=key,report=report,payload=payload,payload_sha256=fmt.digest(fmt.encoded(payload)),session_binding='fixture',expires_at=timezone.now()+timedelta(minutes=5))
+        proof=fmt.envelope(payload,public,fmt.b64(private.sign(fmt.encoded(payload))))
+        signature=models.AuditSignature.objects.create(report=report,actor=self.owner,key=key,challenge=challenge,kind='internal',payload=payload,signature=proof['signature'],public_key=public,sha256=proof['sha256'])
+        grant=models.AccessGrant.objects.create(workspace=self.workspace,grantee=self.operator,kind='partner',status='offered',permissions=['reports.read'],scope={},starts_at=timezone.now(),expires_at=timezone.now()+timedelta(hours=1),reason='Fictional recovery fixture',reference='fixture',created_by=self.owner,approved_by=self.owner)
+        handoff=models.DPCOHandoff.objects.create(report=report,internal_signature=signature,grant=grant,identity={},created_by=self.owner)
+        engagement=models.AuditorEngagement.objects.create(handoff=handoff)
+        raw=b'Fictional returned audit report';blob=private_storage.store(self.workspace.pk,raw,'fixture',purpose='dpco_deliverable')
+        blob.state='clean';blob.save()
+        row=models.AuditorDeliverable.objects.create(engagement=engagement,kind='final_audit_report',version=1,filename='returned.txt',sha256=blob.sha256,size=blob.size,
+            request_key='fixture',request_hash='a'*64,blob=blob,content_status='available',uploaded_by=self.operator,metadata={})
+        models.AuditorDeliverableReview.objects.create(deliverable=row,outcome='accepted',sha256=row.sha256,reason='Fictional historical review',actor=self.owner)
+        models.AuditorDeliverable.objects.filter(pk=row.pk).update(created_at=timezone.now()-timedelta(days=8))
+        return row,blob
+
+    def test_returned_original_restore_requires_quarantine_and_fresh_review(self):
+        returned,blob=self.returned_document_fixture()
+        row,root=self.prepared(self.backup())
+        with recovery.db_open(root/'database.sqlite3') as db:
+            self.assertEqual(db.execute('SELECT content_status FROM backend_auditordeliverable WHERE id=?',(returned.pk.hex,)).fetchone()[0],'recovery_review')
+            self.assertEqual(db.execute('SELECT state FROM backend_privateblob WHERE id=?',(blob.pk.hex,)).fetchone()[0],'quarantined')
+            self.assertEqual(db.execute('SELECT outcome FROM backend_auditordeliverablereview WHERE deliverable_id=?',(returned.pk.hex,)).fetchone()[0],'accepted')
+        returned.refresh_from_db();self.assertEqual(returned.content_status,'available')
+        self.assertEqual(recovery.check_restore(row.pk)['status'],'verified')
+
+    def test_old_backup_cannot_resurrect_purged_returned_document(self):
+        returned,blob=self.returned_document_fixture()
+        snapshot=dict(evidence=[],assessment_runs=[],record_coverage=dict(auditor_records=[dict(files=[dict(id=str(returned.pk))])]))
+        report=models.ComplianceReport.objects.create(workspace=self.workspace,title='Fictional returned archive copy',request_hash=uuid4().hex,
+            snapshot=snapshot,snapshot_sha256=service.digest(service.canonical(snapshot).encode()),created_by='fixture')
+        copy_blob=private_storage.store(self.workspace.pk,b'Fictional cached returned archive','fixture',purpose='audit_pack')
+        pack=models.AuditPack.objects.create(report=report,manifest={},archive=b'',blob=copy_blob,sha256=copy_blob.sha256,size=copy_blob.size,created_by='fixture')
+        models.AuditPack.objects.filter(pk=pack.pk).update(created_at=timezone.now()-timedelta(days=8))
+        job=models.BackgroundJob.objects.create(workspace=self.workspace,requested_by=self.owner,execution_user=self.owner,
+            kind='workspace_export',fingerprint=uuid4().hex,payload={},status='succeeded')
+        export_blob=private_storage.store(self.workspace.pk,b'Fictional copied workspace export','fixture',purpose='workspace_export')
+        export=models.WorkspaceExport.objects.create(workspace=self.workspace,job=job,lifecycle_revision=1,source_fingerprint='a'*64,
+            inventory=dict(evidence_ids=[],case_ids=[],report_ids=[str(report.pk)],included_audit_pack_ids=[str(pack.pk)]),
+            blob=export_blob,sha256=export_blob.sha256,size=export_blob.size,content_status='available',created_by='fixture')
+        models.WorkspaceExport.objects.filter(pk=export.pk).update(created_at=timezone.now()-timedelta(days=8))
+        backup=self.backup();self.policy()
+        preview=self.call('/v1/retention/previews',dict(export_ids=[str(returned.pk)],reason='Fictional returned original purge'),'POST')
+        self.call('/v1/retention/previews/'+preview['id']+'/purge/jobs',dict(preview_sha256=preview['snapshot_sha256'],acknowledge_scope=True),'POST',status=202)
+        self.assertEqual(jobs.perform_one('fixture',self.workspace.pk),'succeeded')
+        row,root=self.prepared(backup)
+        with recovery.db_open(root/'database.sqlite3') as db:
+            self.assertEqual(db.execute('SELECT content_status FROM backend_auditordeliverable WHERE id=?',(returned.pk.hex,)).fetchone()[0],'purged')
+            self.assertEqual(db.execute('SELECT count(*) FROM backend_auditordeliverablereview WHERE deliverable_id=?',(returned.pk.hex,)).fetchone()[0],1)
+            self.assertEqual(db.execute('SELECT content_status FROM backend_auditpack WHERE id=?',(pack.pk.hex,)).fetchone()[0],'purged')
+            self.assertEqual(db.execute('SELECT content_status FROM backend_workspaceexport WHERE id=?',(export.pk.hex,)).fetchone()[0],'purged')
+        for item in (blob,copy_blob,export_blob): self.assertFalse((root/'private-documents'/item.object_key).exists())
+        self.assertEqual(recovery.check_restore(row.pk)['status'],'verified')
+
+    def risk_derivative_fixture(self):
+        from backend import content_risk
+        observation=content_risk.evidence_observation(self.evidence)
+        models.ContentRiskDecision.objects.create(observation=observation,revision=1,outcome='cleared',reason='Fictional historical clearance',reviewer=self.owner)
+        raw=b'Fictional redacted derivative';blob=private_storage.store(self.workspace.pk,raw,'fixture')
+        blob.state='clean';blob.save()
+        child=models.Evidence.objects.create(id=uuid4().hex,case=self.case,filename='redacted.txt',seq=1,digest=blob.sha256,
+            original=b'',blob=blob,status='extracted',actor='user:'+str(self.operator.pk),created=(timezone.now()-timedelta(days=8)).isoformat())
+        models.Exhibit.objects.create(version=child,locator='line:1',body=raw.decode())
+        derivative=models.RedactedDerivative.objects.create(source=observation,evidence=child,ranges={},created_by=self.operator,
+            approved_by=self.owner,approved_at=timezone.now(),approval_reason='Fictional historical approval')
+        return observation,derivative,blob
+
+    def test_restore_revokes_email_invitations_and_requires_new_redaction_review(self):
+        returned,_=self.returned_document_fixture();handoff=returned.engagement.handoff
+        observation,derivative,_=self.risk_derivative_fixture()
+        invite=models.DPCOEmailInvitation.objects.create(report=handoff.report,internal_signature=handoff.internal_signature,email='fictional@example.test',identity={},
+            capabilities={},reason='Fictional restore metadata',expires_at=timezone.now()+timedelta(hours=1),request_key='restore-email',request_hash='a'*64,created_by=self.owner)
+        delivery=models.DPCOEmailDelivery.objects.create(invitation=invite,generation=1)
+        check,root=self.prepared(self.backup())
+        with recovery.db_open(root/'database.sqlite3') as db:
+            self.assertEqual(db.execute('SELECT status FROM backend_dpcoemailinvitation WHERE id=?',(invite.pk.hex,)).fetchone()[0],'revoked')
+            self.assertEqual(db.execute('SELECT status FROM backend_dpcoemaildelivery WHERE id=?',(delivery.pk,)).fetchone()[0],'cancelled')
+            self.assertEqual(db.execute('SELECT rules_version FROM backend_contentriskobservation WHERE id=?',(observation.pk.hex,)).fetchone()[0],'recovery-review-required')
+            self.assertEqual(db.execute('SELECT approved_by_id,approved_at FROM backend_redactedderivative WHERE id=?',(derivative.pk.hex,)).fetchone(),(None,None))
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM backend_contentriskdecision WHERE observation_id=?',(observation.pk.hex,)).fetchone()[0],1)
+        self.assertEqual(recovery.check_restore(check.pk)['status'],'verified')
+
+    def test_old_backup_cannot_resurrect_a_redacted_derivative_of_purged_evidence(self):
+        observation,derivative,blob=self.risk_derivative_fixture();backup=self.backup();self.queue_purge()
+        self.assertEqual(jobs.perform_one('fixture',self.workspace.pk),'succeeded')
+        check,root=self.prepared(backup)
+        with recovery.db_open(root/'database.sqlite3') as db:
+            self.assertEqual(db.execute('SELECT status FROM evidence WHERE id=?',(derivative.evidence_id,)).fetchone()[0],'purged')
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM backend_redactedderivative WHERE id=?',(derivative.pk.hex,)).fetchone()[0],1)
+        self.assertFalse((root/'private-documents'/blob.object_key).exists())
+        self.assertEqual(recovery.check_restore(check.pk)['status'],'verified')
+
+    def test_restore_cancels_pending_cycle_preparations_and_retains_proposal_history(self):
+        from backend import audit_cycles,cycle_preparation
+        cycle=models.AuditCycle.objects.create(workspace=self.workspace,name='Fictional setup cycle',start='2026-01-01',end='2026-12-31',created_by='fixture')
+        cycle.refresh_from_db()
+        payload=dict(schema='cycle-preparation/1',workspace_id=str(self.workspace.pk),cycle=audit_cycles.data(cycle),source_cycle=None,
+            proposed_by_user_id=self.owner.pk,kind='owner_assignment',command={'items':[]},preview={'items':[]})
+        from backend.planning import freeze
+        payload=freeze(payload)
+        proposal=models.CyclePreparation.objects.create(workspace=self.workspace,cycle=cycle,kind='owner_assignment',payload=payload,sha256=cycle_preparation.fp(payload),
+            request_key='fictional-restored-preparation',request_hash='a'*64,created_by=self.owner,expires_at=timezone.now()+timedelta(hours=24))
+        models.CyclePreparationEvent.objects.create(preparation=proposal,revision=1,action='proposed',actor=self.owner,reason='Fictional historical proposal',data={})
+        result,root=self.prepared(self.backup())
+        with recovery.db_open(root/'database.sqlite3') as db:
+            self.assertEqual(db.execute('SELECT status,revision,sha256 FROM backend_cyclepreparation WHERE id=?',(proposal.pk.hex,)).fetchone(),('cancelled',2,proposal.sha256))
+            self.assertEqual(db.execute('SELECT action FROM backend_cyclepreparationevent WHERE preparation_id=? ORDER BY revision',(proposal.pk.hex,)).fetchall(),[('proposed',),('recovery_cancelled',)])
+        proposal.refresh_from_db();self.assertEqual(proposal.status,'proposed')
+        self.assertEqual(recovery.check_restore(result.pk)['status'],'verified')
 
     def policy(self):
         self.call("/v1/retention/policy",dict(base_revision=0,enabled=True,evidence_days=1,export_days=1,rationale="Fictional policy"),"PUT")

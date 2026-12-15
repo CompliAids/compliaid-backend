@@ -20,6 +20,7 @@ def member(user,wid):
     from .delegation import member as delegated_member
     delegated=delegated_member(user,wid)
     if delegated is not None: return delegated
+    accounts.organisation_account(user)
     row=models.Membership.objects.select_related("workspace","user").filter(
         workspace_id=wid,user=user,active=True).first()
     if row is None:
@@ -46,6 +47,7 @@ def member_data(row):
 @account_api("GET","POST")
 def collection(request):
     accounts.verified(request.user)
+    accounts.organisation_account(request.user,lock=request.method=="POST")
     if request.method=="GET":
         return [dict(id=str(m.workspace_id),name=m.workspace.name,role=m.role,state=m.workspace.state,lifecycle_revision=m.workspace.lifecycle_revision)
                 for m in models.Membership.objects.select_related("workspace").filter(user=request.user,active=True).order_by("id")]
@@ -100,6 +102,8 @@ def update_member(request,wid,uid):
             raise service.Conflict("Keep at least one active workspace owner.")
     if active and not target.user.is_active:
         raise Invalid("Cannot enable an inactive account.")
+    if active:
+        accounts.organisation_account(target.user,lock=True)
     target.role,target.active=role,active
     target.can_review_applicability=permission
     target.save(update_fields=["role","active","can_review_applicability"])
@@ -157,6 +161,7 @@ def revoke_invitation(request,wid,iid):
 @account_api("POST")
 def accept(request):
     accounts.verified(request.user)
+    accounts.organisation_account(request.user,lock=True)
     code=string(document(request).get("code"),"invitation code",200)
     row=models.WorkspaceInvitation.objects.filter(digest=service.digest(code.encode())).first()
     if not row or row.accepted_at or row.revoked_at or row.expires_at<=timezone.now():

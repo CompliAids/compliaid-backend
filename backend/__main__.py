@@ -11,7 +11,7 @@ def main():
     parser = argparse.ArgumentParser(prog="python -m backend")
     parser.add_argument("--db")
     parser.add_argument("command", choices=["serve", "import-library", "ocr-library", "search",
-                                            "record-revision", "grant", "revoke"])
+                                            "record-revision"])
     args, rest = parser.parse_known_args()
     env = os.environ.copy()
     if args.db:
@@ -24,18 +24,15 @@ def main():
             parser.error("Install backend/requirements.txt into the project virtual environment first.")
         python = str(local)
     manage = [python, str(root / "manage.py")]
-    subprocess.run(manage + ["migrate", "--noinput", "--verbosity", "0"], env=env, check=True)
     if args.command == "serve":
         serve = argparse.ArgumentParser()
         serve.add_argument("--port", type=int, default=8765)
-        serve.add_argument("--require-token", action="store_true")
         options = serve.parse_args(rest)
-        if options.require_token:
-            env["COMPLIANCE_REQUIRE_TOKEN"] = "1"
         command = ["runserver", f"127.0.0.1:{options.port}", "--noreload"]
     else:
         action = {"import-library": "import", "ocr-library": "ocr"}.get(args.command, args.command)
         command = ["library", action, *rest]
+    subprocess.run(manage + ["migrate", "--noinput", "--verbosity", "0"], env=env, check=True)
     return subprocess.call(manage + command, env=env)
 
 

@@ -7,7 +7,7 @@ from .evidence import Invalid
 from .planning import uid
 from .views import api
 
-TYPES={"input","document","analyst","collector","report"}
+TYPES={"input","document","analyst","collector","report","operation"}
 
 
 def access(cases,permissions,workspace_only=False):
@@ -20,7 +20,12 @@ def access(cases,permissions,workspace_only=False):
 
 def resolve(wid,kind,identifier):
     """Resolve source authority, not an untrusted resource prefix supplied by clients."""
-    if kind=="input":
+    if kind=='operation':
+        if delegation.current(): raise PermissionError('Privacy operations require native workspace membership')
+        row=m.OperationalRecord.objects.filter(pk=identifier,workspace_id=wid).first()
+        if not row: raise service.Missing('Record unavailable')
+        cases=set();permissions=set();resources={'operational-records/'+str(row.pk)}
+    elif kind=="input":
         row=m.DocumentInput.objects.filter(pk=identifier,workspace_id=wid).first()
         if not row: raise service.Missing("Record unavailable")
         cases=inputs.record_cases(row); permissions={"documents.read","assessments.read","evidence.read"}
@@ -84,7 +89,7 @@ def audit(request,record_type,record_id):
     return result
 
 
-def build(wid,entries,document_ids,analyst_ids,evidence_ids):
+def build(wid,entries,document_ids,analyst_ids,evidence_ids,operational_ids=()):
     """Freeze explicit versions; every copied original becomes a report dependency."""
     result=dict(schema="record-coverage/1",input_versions=[],document_versions=[],analyst_records=[],collector_records=[],audit_history=[])
     dependencies=set(); permissions=set(); actors=set(); evidence=set(); sources=set(); records=set()
@@ -99,6 +104,17 @@ def build(wid,entries,document_ids,analyst_ids,evidence_ids):
         return row
 
     input_ids=set(); expected_inputs={}
+    if operational_ids: result['operational_records']=[]
+    for identifier in operational_ids:
+        from . import operational_records as operations
+        row=include('operation',uid(identifier))
+        value=operations.serialise(row,history=True)
+        if value['status']!='closed': raise service.Conflict('Only independently closed, supported operations may enter a final report')
+        result['operational_records'].append(value)
+        evidence.update(r['version'] for r in value['payload']['citations'])
+        dependencies.update(m.Evidence.objects.filter(pk__in=evidence).values_list('case_id',flat=True))
+        actors.update('user:'+str(x) for x in row.versions.values_list('actor_id',flat=True))
+        actors.update({'user:'+str(row.created_by_id),'user:'+str(row.owner_id)})
     for entry in entries:
         for key in ("processing_register","response_plan"):
             if entry["snapshot"].get(key):
@@ -152,6 +168,26 @@ def build(wid,entries,document_ids,analyst_ids,evidence_ids):
             manifest_metadata_state="available" if manifest else "unavailable",
             source_claims_verified=False,archive_included=False))
         actors.add("user:"+str(bundle.approved_by_id))
+    for extraction in m.EvidenceExtraction.objects.select_related("evidence").defer("evidence__original").filter(
+            evidence_id__in=evidence_ids|evidence,evidence__case__workspace=wid):
+        if extraction.sha256!=extraction.evidence.digest: raise service.Conflict("Extraction provenance digest is inconsistent.")
+        result.setdefault("extraction_records",[]).append(dict(evidence_id=extraction.evidence_id,
+            sha256=extraction.sha256,metadata=extraction.metadata))
+    # Only selected evidence provenance is included, never other files in the same intake.
+    intake_items=m.EvidenceIntakeItem.objects.filter(evidence_id__in=evidence_ids|evidence,
+        intake__workspace_id=wid).select_related("intake","evidence").defer("evidence__original").order_by("pk")
+    if intake_items.count()>200: raise Invalid("Select evidence with at most 200 intake references.")
+    for item in intake_items:
+        if item.sha256!=item.evidence.digest: raise service.Conflict("Included intake provenance digest is inconsistent.")
+        review=item.reviews.order_by("-revision").first()
+        from .bulk_intake import review_data
+        result.setdefault("intake_records",[]).append(dict(intake_id=str(item.intake_id),item_id=str(item.pk),
+            evidence_id=item.evidence_id,sha256=item.sha256,revision=item.revision,receipt=item.receipt,
+            observation_hash=item.observation_hash,latest_review=review_data(review) if review else None,
+            meaning="Intake and naming provenance only; no facts or compliance approval are inferred"))
+        actors.add("user:"+str(item.intake.created_by_id))
+        if item.uploaded_by_id: actors.add("user:"+str(item.uploaded_by_id))
+        if review: actors.add("user:"+str(review.reviewer_id))
     if sum(len(group["events"]) for group in result["audit_history"])>5000: raise Invalid("Selected record audit history exceeds 5000 events")
     if records: access(dependencies,permissions)
     result.update(dependency_case_ids=sorted(dependencies),required_permissions=sorted(permissions),
@@ -162,6 +198,16 @@ def build(wid,entries,document_ids,analyst_ids,evidence_ids):
 def validate_exports(report):
     """Approval of the report cannot override withdrawn or changed document support."""
     delegation.permitted(*report.snapshot.get("record_coverage",{}).get("export_permissions",[]))
+    for record in report.snapshot.get('record_coverage',{}).get('auditor_records',[]):
+        if delegation.current(): raise PermissionError('Auditor annexes require native customer authority')
+        from .auditor import annex_file
+        for ref in record['files']: annex_file(report.workspace_id,ref)
+    for ref in report.snapshot.get('record_coverage',{}).get('operational_records',[]):
+        from . import operational_records as operations
+        if delegation.current(): raise PermissionError('Privacy operations require native workspace membership')
+        row=m.OperationalRecord.objects.filter(pk=uid(ref['id']),workspace_id=report.workspace_id).first()
+        if not row or row.revision!=ref['revision'] or operations.serialise(row)['status']!='closed': raise service.Conflict('Operational closure changed; create a new reviewed report')
+        if row.versions.get(revision=row.revision).sha256!=ref['sha256']: raise service.Conflict('Operational snapshot changed')
     for ref in report.snapshot.get("record_coverage",{}).get("document_versions",[]):
         version=m.WorkspaceDocumentVersion.objects.select_related("document","template","inputs__record").filter(
             pk=uid(ref["id"]),document__workspace_id=report.workspace_id).first()

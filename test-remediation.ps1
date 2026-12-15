@@ -81,12 +81,12 @@ Write-Host 'There are three code prompts: reviewer verification, fix-owner verif
 Write-Host 'With the default console email backend, each code appears in the terminal running Django.'
 Write-Host 'Copy the standalone code from the matching email body; do not copy the whole email.'
 Write-Host "Reviewer email: $reviewerEmail"
-$reviewer = Invoke-RemediationApi -Session $reviewerSession -Path '/auth/signup' -Method POST -Body @{
+$null = Invoke-RemediationApi -Session $reviewerSession -Path '/auth/signup' -Method POST -Body @{
     name='Fictional Remediation Reviewer'; email=$reviewerEmail; password=$password
 }
 $code = Read-Host 'Paste the REVIEWER email verification code from the Django terminal'
 $null = Invoke-RemediationApi -Session $reviewerSession -Path '/auth/verify-email' -Method POST -Body @{code=$code.Trim()}
-$null = Invoke-RemediationApi -Session $reviewerSession -Path '/auth/login' -Method POST -Body @{
+$reviewer = Invoke-RemediationApi -Session $reviewerSession -Path '/auth/login' -Method POST -Body @{
     email=$reviewerEmail; password=$password
 }
 $workspace = Invoke-RemediationApi -Session $reviewerSession -Path '/workspaces' -Method POST -Body @{
@@ -97,12 +97,12 @@ $catalogue = @(Invoke-RemediationApi -Session $reviewerSession -Path '/library/c
 Assert-RemediationCheck (@($catalogue | Where-Object id -eq 'C08').Count -eq 1) 'The C08 control is present in the regulatory library'
 
 Write-Host "Fix-owner email: $fixEmail"
-$fixOwner = Invoke-RemediationApi -Session $fixSession -Path '/auth/signup' -Method POST -Body @{
+$null = Invoke-RemediationApi -Session $fixSession -Path '/auth/signup' -Method POST -Body @{
     name='Fictional Remediation Owner'; email=$fixEmail; password=$password
 }
 $code = Read-Host 'Paste the FIX OWNER email verification code from the Django terminal'
 $null = Invoke-RemediationApi -Session $fixSession -Path '/auth/verify-email' -Method POST -Body @{code=$code.Trim()}
-$null = Invoke-RemediationApi -Session $fixSession -Path '/auth/login' -Method POST -Body @{
+$fixOwner = Invoke-RemediationApi -Session $fixSession -Path '/auth/login' -Method POST -Body @{
     email=$fixEmail; password=$password
 }
 $null = Invoke-RemediationApi -Session $reviewerSession -Path "/workspaces/$workspaceId/invitations" -Method POST -Body @{

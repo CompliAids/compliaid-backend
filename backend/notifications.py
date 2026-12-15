@@ -132,6 +132,11 @@ def generate_reminders(workspace=None, dry_run=False):
                 counts["existing"] += 1
             elif not dry_run:
                 counts["created"] += int(create(task, row, kind, key, audience, day=today))
+    from .operational_records import generate_reminders as operational_reminders
+    counts['operations']=operational_reminders(workspace,dry_run)
+    from .auditor import generate_reminders as auditor_reminders
+    audit_counts=auditor_reminders(workspace,dry_run)
+    if audit_counts['eligible']: counts['auditor_tasks']=audit_counts
     return counts
 
 
@@ -219,6 +224,12 @@ def run_reminders(request):
 
 def deliverable(notification):
     """Recheck access, opt-in and relevance immediately before external delivery."""
+    if notification.auditor_engagement_id:
+        from .auditor import notification_deliverable
+        return notification_deliverable(notification)
+    if notification.operational_record_id:
+        from .operational_records import deliverable as operational_deliverable
+        return operational_deliverable(notification)
     task = notification.task
     row = members(notification.workspace_id).filter(user_id=notification.recipient_id).first()
     pref = preference(notification.workspace_id, notification.recipient_id)
@@ -294,9 +305,10 @@ def dispatch_emails(limit=100, workspace=None):
             else:
                 delivery.attempts += 1
                 try:
+                    target_url=notification.data['record_url'] if notification.operational_record_id else notification.data['task_url']
                     sent = send_mail(notification.title,
-                        f"{notification.title}.\nTask: {notification.task_id}\nDeadline: {notification.data['due_date']}\n"
-                        f"Sign in to the workspace and request {notification.data['task_url']} to review current details.",
+                        f"{notification.title}.\nReference: {notification.operational_record_id or notification.task_id}\nDeadline: {notification.data['due_date']}\n"
+                        f"Sign in to the workspace and request {target_url} to review current details.",
                         settings.DEFAULT_FROM_EMAIL, [notification.recipient.email], fail_silently=False)
                     if sent != 1:
                         raise RuntimeError("Email backend did not accept the message")

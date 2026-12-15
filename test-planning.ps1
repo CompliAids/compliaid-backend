@@ -48,12 +48,12 @@ $password = "Planning-Test-$([Guid]::NewGuid().ToString('N'))!"
 Write-Host 'This script saves fictional accounts, company records, verification decisions and plans.'
 Write-Host 'Verification and applicability assertions are development test fixtures.'
 Write-Host "Test account: $email"
-$account = Invoke-PlanningApi -Path '/auth/signup' -Method POST -Body @{
+$null = Invoke-PlanningApi -Path '/auth/signup' -Method POST -Body @{
     name='Fictional Test Planner'; email=$email; password=$password
 }
 $code = Read-Host 'Paste this account verification code from the Django terminal'
 $null = Invoke-PlanningApi -Path '/auth/verify-email' -Method POST -Body @{code=$code}
-$null = Invoke-PlanningApi -Path '/auth/login' -Method POST -Body @{email=$email; password=$password}
+$account = Invoke-PlanningApi -Path '/auth/login' -Method POST -Body @{email=$email; password=$password}
 $workspace = Invoke-PlanningApi -Path '/workspaces' -Method POST -Body @{name="Planning test $suffix"}
 $workspaceId = $workspace.id
 

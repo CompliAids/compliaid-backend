@@ -182,6 +182,9 @@ def publish(job,prepared):
         jobs.audit(child,"enqueued")
     m.Exhibit.objects.create(version=version,locator="manifest",body=service.canonical(manifest))
     version.status="ready_for_review"; version.issue=None; version.save(update_fields=["status","issue"])
+    from .content_risk import evidence_observation
+    evidence_observation(version)
+    for child in bundle.members.select_related("evidence__case"): evidence_observation(child.evidence)
     bundle.validated_at=timezone.now(); bundle.save(update_fields=["validated_at"])
     return dict(bundle_id=str(bundle.pk),files=len(files),requires_fact_review=True,
         status_url=f"/v1/assessments/{case['id']}/collector-bundles/{bundle.pk}")

@@ -1,0 +1,23 @@
+# Standalone external DPCO accounts
+
+External DPCO review is a separate account identity, not a capacity toggle inside an organisation account. Shared Django password, verification, MFA, session and recovery infrastructure is reused. Account type is server-owned; changing a signup body cannot reclassify an existing account or bypass generic registration responses.
+
+Company DPOs keep their own company workflows and invite the DPCO from an approved, internally signed report. The recipient registers through `/v1/auth/dpco/signup`, verifies the invited email, enables MFA and explicitly accepts the customer-approved engagement. Registration alone grants no client access. Invitations do not create company memberships. Revocation, expiry, customer authority, independent review, exact-artifact integrity and signing requirements still apply on access.
+
+Standalone DPCO accounts cannot create/list/join company workspaces or receive generic partner grants. Activating a native membership for one is rejected, and native access fails even if a membership was inserted incorrectly. Delegated access must use an existing DPCO report handoff. Every handoff checks standalone classification and absence of active company membership, including in other clients. Portfolio summaries only aggregate currently eligible invitations/engagements; countersigned counts require a usable actual countersignature.
+
+Migration 0038 preserves credentials and existing grants. It classifies previously accepted report reviewers as external only when they have no company membership history and are not platform staff. A pending or unsolicited email invitation cannot change someone's account type. An invited unused legacy account can explicitly enrol through `/v1/auth/dpco/enrol`; it must be verified, recently authenticated and have no native membership history. Company accounts with membership history must use a separate DPCO account/email and receive a new invitation. Nothing silently removes memberships or moves evidence between accounts.
+
+Frontend routes: `/dpco` (dedicated sign-in/registration and Client Portfolio), `/dpco/settings` (personal security and keys), `/dpco/help` (external-review guidance). Company and DPCO account menus have no capacity-switch links. A DPCO identity opening a company route is sent to its portfolio before company APIs are requested. A company identity opening the DPCO route must sign out/use the separate account, or explicitly enrol if eligible.
+
+The supplied Figma PDF's external row supplies the card/sidebar/portfolio/table layout. The interface uses real records, not its sample company names/counts or accreditation claims. Invitation URLs/UUIDs are navigation identifiers, not authentication codes. Password/email verification/MFA and acceptance are preserved. A detached countersignature is not an official compliance certificate or regulator filing acceptance.
+
+Targeted Django and fictional-API browser tests cover these boundaries. Production email delivery, full-suite execution, combined live manual acceptance, AI and provider selection remain deferred. No real invitation was sent for this implementation.
+
+## Verification record
+
+The final standalone/grant/signing run passed 81 Django tests (`var/standalone-dpco-grant-boundaries-final.log`). A separate, overlapping account/invitation/content-risk run passed 38 tests (`var/standalone-dpco-final-boundaries.log`). Generic-partner fixtures and standalone DPCO fixtures are distinct; existing cross-reviewer isolation assertions remain intact. New tests cover registration without memberships, non-enumerating duplicate signup, native access rejection, legacy generic-grant rejection, explicit legacy enrolment, consent-aware migration and live identity/independence checks.
+
+TypeScript, six frontend unit tests and production compilation passed (`var/standalone-dpco-build-final.log`). All 35 console browser cases passed (`var/standalone-dpco-browser-release.log`), including separate account identities, password confirmation, retained invitation navigation, untrusted-link rejection, explicit acceptance and mobile accessibility. Sign-in, desktop portfolio and mobile renders were visually inspected against the PDF reference. These browser tests use fictional API fixtures; they do not constitute combined live manual acceptance.
+
+Django system checks and migration-drift checks passed; migration 0038 is applied locally. Read-only live smoke checks returned 200 for backend health and `/dpco`, 401 for anonymous account access and the expected 405 for a GET to the POST-only standalone registration endpoint. No live customer account, invitation, signature or regulator filing was created by these smoke checks.

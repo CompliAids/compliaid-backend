@@ -1,5 +1,9 @@
 # Security hardening: MFA, re-authentication, quotas and audit history
 
+10 December 2026: [session-only authentication](SESSION_ONLY_SECURITY.md) removes legacy bearer issuance/storage and anonymous development reviewer access. Development uses the same native session/workspace gates; retired environment flags fail closed at startup.
+
+10 December 2026: [trusted-proxy configuration, fail-closed production MFA-key startup and source-byte integrity](PROXY_AND_SOURCE_SECURITY.md) are now implemented. Proxy trust is opt-in; forwarded client identity is shared by anonymous API quotas and signup throttling. Deployment and external proxy behavior still require verification.
+
 This phase adds API-only authenticator MFA, single-use recovery codes, recent authentication for sensitive actions, database-backed API quotas and scoped security history. Existing Django passwords, sessions, email verification, CSRF and workspace permissions remain the foundation. Combined manual testing is deferred.
 
 ## MFA API
@@ -89,7 +93,7 @@ The new quotas are persisted before the view transaction, so rejected or rolled-
 | Authentication POSTs | 60 per 15 minutes |
 | MFA/proof operations per account | 5 per five minutes |
 
-Proof quotas include enrolment, confirmation, challenge, re-authentication, disable and recovery-code regeneration attempts. Successful attempts count too. Existing narrower signup/login/password-reset throttles remain active. HTTP 429 includes `Retry-After`; new quota responses also include `retry_after_seconds`.
+Proof quotas include enrolment, confirmation, challenge, re-authentication, disable and recovery-code regeneration attempts. Successful attempts count too. Signup and password-reset throttles remain active. Login's narrower failed-password budget is now per email-and-verified-client-IP pair; a correct password can proceed to the existing MFA gate without an attacker-created global email lockout. See [registration privacy and login abuse controls](AUTH_API.md). HTTP 429 includes `Retry-After`; new quota responses also include `retry_after_seconds`.
 
 Limits are configured in `SECURITY_API_LIMITS` as `(limit, window_seconds)` per category. This is application-level throttling using the current SQLite writer transaction; network traffic controls and trusted reverse-proxy configuration remain deployment responsibilities.
 

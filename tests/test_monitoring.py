@@ -7,6 +7,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from django.contrib.auth import get_user_model
+from django.conf import settings
 from django.core.management import call_command
 from django.db import transaction
 from django.http import JsonResponse
@@ -84,13 +85,14 @@ class MonitoringTests(PrivateStorageTestMixin,TestCase):
                 self.assertEqual((response.status_code,response.json()),(503,dict(status="degraded")))
         self.assertFalse(models.RequestFailure.objects.exists())
 
+    @override_settings(CLAMSCAN_HEALTH_CACHE_SECONDS=0)
     def test_scanner_health_uses_adapter_and_timeout_without_customer_data(self):
         from backend.scanning import ClamAVScanner
         with patch("backend.scanning.subprocess.run") as process:
             process.return_value.returncode=0
             self.assertTrue(ClamAVScanner().health())
             self.assertIn("probe.txt",process.call_args.args[0][-1])
-            self.assertLessEqual(process.call_args.kwargs["timeout"],3)
+            self.assertEqual(process.call_args.kwargs["timeout"],settings.CLAMSCAN_HEALTH_TIMEOUT)
         with patch("backend.scanning.subprocess.run",side_effect=OSError("SECRET PATH")):
             with override_settings(DOCUMENT_SCANNER="backend.scanning.ClamAVScanner"):
                 self.assertFalse(monitoring.probe_scanner()["ok"])

@@ -1,5 +1,7 @@
 # CompliAid backend
 
+Frontend repository: [CompliAid Next.js frontend](https://github.com/CompliAids/frontend/tree/dev). It is versioned and pushed separately from this Django repository.
+
 API-first Django backend for a Nigerian cybersecurity and privacy compliance evidence platform. Python 3.12, Django 5.2 and SQLite with a hash-addressed regulatory library and private document storage.
 
 The backend supports accounts/MFA and workspace permissions, organisation verification, reviewed regulatory publication, cited evidence and assessments, compliance planning, independent review, remediation/retesting, notifications, audit packs, jobs, storage quarantine, retention/legal holds, workspace closure, recovery and operational controls. All 29 catalogue control IDs have documented bounded evidence contracts. Legal applicability, held source branches and human Met approval remain separate.
@@ -41,6 +43,7 @@ The complete automated suite can be run with `python manage.py test tests --noin
 - [Final 14 controls, requirement contracts and source boundaries](backend/CATALOGUE_COMPLETION_API.md)
 - [Fictional catalogue packets](research/fixtures/catalogue/README.md)
 - [Source register](research/01-source-register.md)
+- [Substantive lawyer/DPCO review document and review-pack preparation](research/ITEM_9_REVIEW_PACK.md)
 - [Security configuration](backend/SECURITY_API.md)
 
 Provider selection/actual collectors, further AI quality work, combined manual testing, regulatory/professional acceptance and deployed release acceptance remain open. Historical research and legacy local-workspace instructions do not override the API-first direction or current security controls.

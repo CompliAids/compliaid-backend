@@ -83,6 +83,48 @@ class CollectorBundleTests(SharedComplianceTests):
         changed=copy.deepcopy(manifest); changed["collector"]["version"]="0.2"
         self.submit(changed,fmt.build(changed,{"accounts":json.dumps(self.rows).encode()}),status=409)
 
+    def test_docx_collector_member_uses_quarantine_and_records_paragraph_provenance(self):
+        from .test_document_formats import docx
+        raw=docx();manifest,_=self.bundle()
+        manifest["files"][0].update(path="files/accounts.docx",sha256=service.digest(raw),size=len(raw),
+            media_type=fmt.MEDIA[".docx"])
+        receipt=self.submit(manifest,fmt.build(manifest,{"accounts":raw}),actor="contributor")
+        self.finish()
+        member=models.CollectorMember.objects.get(bundle_id=receipt["id"])
+        v=models.Evidence.objects.select_related("blob","case").get(pk=member.evidence_id)
+        self.assertTrue(private_storage.released(v))
+        self.assertEqual(v.extraction.metadata["locators"]["paragraph:1"]["method"],"docx_text")
+        self.assertEqual(private_storage.evidence_bytes(v,str(self.workspace.pk)),raw)
+        self.assertFalse(models.Confirmation.objects.exists())
+
+    def test_bulk_intake_duplicate_keeps_collector_child_job_and_parent_fence(self):
+        bundle=self.submit(actor="contributor")
+        self.finish()
+        member=models.CollectorMember.objects.select_related("evidence__blob").get(bundle_id=bundle["id"])
+        v=member.evidence
+        job=models.BackgroundJob.objects.get(evidence=v)
+        before=dict(job.payload)
+        raw=json.dumps(self.rows).encode()
+        body=dict(title="Collected file review",items=[dict(client_ref="accounts",assessment_id=self.a,
+            filename=v.filename,sha256=v.digest,size=len(raw),control_id="C08",
+            period_start=self.scope["start"],period_end=self.scope["end"])])
+        headers=dict(HTTP_X_WORKSPACE_ID=str(self.workspace.pk),HTTP_IDEMPOTENCY_KEY="collector-duplicate",
+            HTTP_X_CSRFTOKEN=self.contributor_client.get("/v1/auth/csrf").json()["csrfToken"])
+        response=self.contributor_client.post("/v1/evidence-intakes",data=json.dumps(body),content_type="application/json",**headers)
+        self.assertEqual(response.status_code,200,response.content)
+        item=response.json()["items"][0]
+        response=self.contributor_client.put(item["upload_url"],data=raw,content_type="application/octet-stream",**headers)
+        self.assertEqual(response.status_code,200,response.content)
+        self.assertEqual(response.json()["job_id"],str(job.pk))
+        self.assertTrue(response.json()["receipt"]["duplicate"])
+        job.refresh_from_db();self.assertEqual(job.payload,before)
+        self.assertEqual(models.BackgroundJob.objects.filter(evidence=v).count(),1)
+        self.call(f"/assessments/{self.a}/evidence/{bundle['archive_evidence_id']}/quarantine",dict(reason="Fictional archive hold"),"POST")
+        intake=models.EvidenceIntakeItem.objects.get(pk=item["id"]).intake
+        response=self.client.get("/v1/evidence-intakes/"+str(intake.pk),HTTP_X_WORKSPACE_ID=str(self.workspace.pk))
+        self.assertEqual(response.status_code,200,response.content)
+        self.assertEqual(response.json()["items"][0]["state"],"attention_required")
+
     def test_approval_hash_and_csrf_are_required(self):
         for headers,status in [({"HTTP_X_CUSTOMER_UPLOAD_APPROVED":"false"},400),
             ({"HTTP_X_BUNDLE_SHA256":"0"*64},400),({"HTTP_X_PREVIEW_SHA256":"0"*64},409),

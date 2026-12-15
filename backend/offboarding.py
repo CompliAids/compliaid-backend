@@ -1,3 +1,4 @@
+from django.db.models import Q
 """Owner-controlled workspace shutdown and private, bounded customer-data exports."""
 import io
 import json
@@ -72,7 +73,7 @@ def shutdown(workspace):
         accepted_at=None, revoked_at=None).update(revoked_at=now)
     counts["download_grants_revoked"] = models.ReportDownloadGrant.objects.filter(report__workspace=workspace,
         revoked_at=None).update(revoked_at=now)
-    counts["legacy_tokens_revoked"] = models.WorkspaceToken.objects.filter(workspace=str(workspace.pk)).delete()[0]
+    counts["legacy_tokens_revoked"] = 0  # Historical response field; token credentials no longer exist.
     from .access_grants import revoke_workspace
     counts["access_grants_revoked"]=revoke_workspace(workspace)
     return counts
@@ -142,6 +143,28 @@ def scoped_rows(wid, cutoff, security_cutoff, delegated_cutoff):
     released = [v.pk for v in evidence.select_related("blob", "case").defer("original") if private_storage.released(v)]
     return {
         "workspace": m.Workspace.objects.filter(pk=wid),
+        "cycle_preparations":m.CyclePreparation.objects.filter(workspace_id=wid),
+        "cycle_preparation_events":m.CyclePreparationEvent.objects.filter(preparation__workspace_id=wid),
+        "audit_cycles": m.AuditCycle.objects.filter(workspace_id=wid),
+        "audit_cycle_links": m.AuditCycleLink.objects.filter(cycle__workspace_id=wid),
+        "audit_cycle_events": m.AuditCycleEvent.objects.filter(cycle__workspace_id=wid),
+        "content_risk_observations":m.ContentRiskObservation.objects.filter(Q(evidence__case__workspace=wid)|Q(deliverable__engagement__handoff__report__workspace_id=wid)),
+        "content_risk_decisions":m.ContentRiskDecision.objects.filter(Q(observation__evidence__case__workspace=wid)|Q(observation__deliverable__engagement__handoff__report__workspace_id=wid)),
+        "redacted_derivatives":m.RedactedDerivative.objects.filter(evidence__case__workspace=wid),
+        "dpco_email_invitations":m.DPCOEmailInvitation.objects.filter(report__workspace_id=wid),
+        "dpco_email_deliveries":m.DPCOEmailDelivery.objects.filter(invitation__report__workspace_id=wid),
+        "dpco_email_invitation_events":m.DPCOEmailInvitationEvent.objects.filter(invitation__report__workspace_id=wid),
+        "auditor_engagements":m.AuditorEngagement.objects.filter(handoff__report__workspace_id=wid),
+        "auditor_artifacts":m.AuditorArtifact.objects.filter(engagement__handoff__report__workspace_id=wid),
+        "auditor_resubmissions":m.AuditorResubmission.objects.filter(artifact__engagement__handoff__report__workspace_id=wid),
+        "auditor_events":m.AuditorEvent.objects.filter(engagement__handoff__report__workspace_id=wid),
+        "auditor_deliverables":m.AuditorDeliverable.objects.filter(engagement__handoff__report__workspace_id=wid),
+        "auditor_deliverable_reviews":m.AuditorDeliverableReview.objects.filter(deliverable__engagement__handoff__report__workspace_id=wid),
+        "auditor_filing_assertions":m.AuditorFilingAssertion.objects.filter(deliverable__engagement__handoff__report__workspace_id=wid),
+        "auditor_return_manifests":m.AuditorReturnManifest.objects.filter(engagement__handoff__report__workspace_id=wid),
+        "auditor_recommendations":m.AuditorRecommendation.objects.filter(engagement__handoff__report__workspace_id=wid),
+        "auditor_tasks":m.AuditorTask.objects.filter(workspace_id=wid),
+        "auditor_task_events":m.AuditorTaskEvent.objects.filter(task__workspace_id=wid),
         "memberships": m.Membership.objects.filter(workspace_id=wid),
         "invitations": m.WorkspaceInvitation.objects.filter(workspace_id=wid),
         "organisations": org, "company_profiles": m.CompanyProfile.objects.filter(organisation__in=org),
@@ -160,11 +183,23 @@ def scoped_rows(wid, cutoff, security_cutoff, delegated_cutoff):
         "requirement_history":m.RequirementEvent.objects.filter(requirement__workspace_id=wid),
         "requirement_lifecycle_decisions":m.RequirementLifecycleDecision.objects.filter(requirement__workspace_id=wid),
         "document_inputs":m.DocumentInput.objects.filter(workspace_id=wid),
+        "operational_records":m.OperationalRecord.objects.filter(workspace_id=wid),
+        "operational_record_versions":m.OperationalRecordVersion.objects.filter(record__workspace_id=wid),
+        "operational_record_history":m.OperationalRecordEvent.objects.filter(record__workspace_id=wid),
+        "evidence_catalogue":m.EvidenceCatalogueEntry.objects.filter(evidence__case__workspace=w),
+        "evidence_classification_history":m.EvidenceCatalogueRevision.objects.filter(entry__evidence__case__workspace=w),
+        "regulatory_watches":m.RegulatoryWatch.objects.filter(workspace_id=wid),
+        "regulatory_observations":m.RegulatoryObservation.objects.filter(watch__workspace_id=wid),
         "analyst_runs":m.AnalystRun.objects.filter(workspace_id=wid),
         "analyst_artifacts":m.AnalystArtifact.objects.filter(run__workspace_id=wid),
         "analyst_reviews":m.AnalystReview.objects.filter(run__workspace_id=wid),
         "collector_bundles":m.CollectorBundle.objects.filter(workspace_id=wid),
         "collector_members":m.CollectorMember.objects.filter(bundle__workspace_id=wid),
+        "evidence_intakes":m.EvidenceIntake.objects.filter(workspace_id=wid),
+        "evidence_extractions":m.EvidenceExtraction.objects.filter(evidence__case__workspace=w),
+        "evidence_intake_items":m.EvidenceIntakeItem.objects.filter(intake__workspace_id=wid),
+        "evidence_intake_events":m.EvidenceIntakeEvent.objects.filter(intake__workspace_id=wid),
+        "evidence_intake_reviews":m.EvidenceIntakeReview.objects.filter(item__intake__workspace_id=wid),
         "document_input_versions":m.DocumentInputVersion.objects.filter(record__workspace_id=wid),
         "workspace_documents":m.WorkspaceDocument.objects.filter(workspace_id=wid),
         "workspace_document_versions":m.WorkspaceDocumentVersion.objects.filter(document__workspace_id=wid),
@@ -180,6 +215,11 @@ def scoped_rows(wid, cutoff, security_cutoff, delegated_cutoff):
         "fix_reviews": m.FixReview.objects.filter(submission__task__in=tasks),
         "remediation_events": m.RemediationEvent.objects.filter(task__in=tasks),
         "reports": reports, "report_decisions": m.ReportDecision.objects.filter(report__in=reports),
+        'audit_signatures':m.AuditSignature.objects.filter(report__in=reports),
+        'signature_revocations':m.AuditSignatureRevocation.objects.filter(signature__report__in=reports),
+        'signing_public_keys':m.SigningKey.objects.filter(auditsignature__report__in=reports).distinct(),
+        'dpco_handoffs':m.DPCOHandoff.objects.filter(report__in=reports),
+        'signing_invitation_deliveries':m.SigningInvitationEmail.objects.filter(handoff__report__in=reports),
         "report_withdrawals": m.ReportWithdrawal.objects.filter(report__in=reports),
         "audit_packs": m.AuditPack.objects.filter(report__in=reports),
         "download_grants": m.ReportDownloadGrant.objects.filter(report__in=reports),
@@ -304,7 +344,10 @@ def archive_for(job):
         total += pack.size
         if total > MAX_BYTES:
             raise Invalid("Workspace export exceeds 100 MiB; partitioned export is required.")
-        files["audit-packs/"+str(pack.pk)+".zip"] = private_storage.pack_bytes(pack)
+        try: files["audit-packs/"+str(pack.pk)+".zip"] = private_storage.pack_bytes(pack)
+        except (service.Conflict,service.Gone):
+            omissions.append(dict(kind="audit_pack",id=str(pack.pk),reason="archive_or_source_unavailable"))
+            continue
         pack_refs.append(str(pack.pk))
     from . import analyst
     for item in models.AnalystArtifact.objects.select_related("blob","run").filter(run__workspace_id=wid).order_by("pk"):
@@ -314,6 +357,16 @@ def archive_for(job):
         data=analyst.artifact_bytes(item); total+=len(data)
         if total>MAX_BYTES: raise Invalid("Workspace export exceeds 100 MiB; partitioned export is required.")
         files["analyst/"+str(item.pk)+".json"]=data; analyst_refs.append(str(item.pk))
+    returned_refs=[]
+    for returned in models.AuditorDeliverable.objects.select_related('blob','engagement__handoff__report').filter(engagement__handoff__report__workspace_id=wid,blob__isnull=False).order_by('pk'):
+        from .auditor import clean
+        try: data=clean(returned)
+        except (service.Conflict,service.Gone):
+            omissions.append(dict(kind='auditor_deliverable',id=str(returned.pk),reason='returned_content_not_released'));continue
+        total+=len(data)
+        if total>MAX_BYTES: raise Invalid('Workspace export exceeds 100 MiB')
+        files['returned/'+str(returned.pk)+'.bin']=data
+        returned_refs.append(str(returned.pk))
     if omissions and not job.payload["allow_omissions"]:
         raise jobs.JobFailure("export_omissions_require_acknowledgement")
     manifest = dict(schema="workspace-export/1", workspace_id=wid,
@@ -332,6 +385,7 @@ def archive_for(job):
         included_evidence_ids=evidence_refs, included_audit_pack_ids=pack_refs,
         included_analyst_artifact_ids=analyst_refs,
         row_counts={k:len(v) for k,v in dataset["tables"].items()}, omissions=omissions)
+    if returned_refs: inventory['included_auditor_deliverable_ids']=returned_refs
     return manifest, inventory, output.getvalue()
 
 

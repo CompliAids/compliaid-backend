@@ -1,9 +1,5 @@
 """Private, workspace-bound immutable objects; database references never expose paths."""
 import hashlib
-import os
-from pathlib import Path
-import re
-import stat
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import timedelta
@@ -15,6 +11,7 @@ from django.utils import timezone
 from django.utils.module_loading import import_string
 
 from . import models
+from .storage_backends import backend_for
 from .scanning import ScanUnavailable
 
 PENDING_WRITES=ContextVar("private_blob_write_batch",default=None)
@@ -31,8 +28,7 @@ def write_batch():
         for blob in blobs:
             if not models.PrivateBlob.objects.filter(pk=blob.pk).exists():
                 try:
-                    path=path_for(blob)
-                    if path.exists(): verified_bytes(blob,blob.workspace); path.unlink()
+                    remove(blob, blob.workspace)
                 except (OSError,ValueError,LookupError,Conflict):
                     from .operational_middleware import logger
                     logger.error('{"event":"private_blob_cleanup_failed","blob_id":"'+str(blob.pk)+'"}')
@@ -43,22 +39,14 @@ def digest(data):
 
 
 def _path_for(blob):
+    return adapter(blob).local_path(blob)
+
+
+def adapter(blob):
     from .service import Conflict
-    expected = digest(blob.workspace.encode())
-    if blob.object_key != "objects/"+expected+"/"+blob.pk.hex:
+    if blob.object_key != "objects/" + digest(blob.workspace.encode()) + "/" + blob.pk.hex:
         raise Conflict("Invalid private object reference")
-    root = Path(settings.PRIVATE_DOCUMENT_ROOT).absolute()
-    path = root / blob.object_key
-    for component in [root, *list(path.relative_to(root).parents)[:-1]]:
-        # Check the full ancestors below the configured root, including Windows junctions.
-        candidate = component if component == root else root / component
-        if candidate.exists() and (candidate.is_symlink() or getattr(candidate.stat(), "st_file_attributes", 0) & 0x400):
-            raise Conflict("Private storage does not permit link traversal")
-    if path.is_symlink() or (path.exists() and getattr(path.stat(), "st_file_attributes", 0) & 0x400):
-        raise Conflict("Private storage does not permit link traversal")
-    if not path.resolve().is_relative_to(root.resolve()):
-        raise Conflict("Invalid private object reference")
-    return path
+    return backend_for(blob.storage_backend)
 
 
 def path_for(blob):
@@ -73,25 +61,27 @@ def store(workspace, data, actor, purpose="evidence"):
     from .service import Conflict
     wid = str(workspace)
     blob = models.PrivateBlob(id=uuid4(), workspace=wid, sha256=digest(data), size=len(data),
+        storage_backend=settings.PRIVATE_STORAGE_DEFAULT,
         purpose=purpose, state="generated" if purpose in ("audit_pack", "workspace_export", "analyst_artifact") else "quarantined", created_by=actor)
     blob.object_key = "objects/"+digest(wid.encode())+"/"+blob.pk.hex
-    pending=PENDING_WRITES.get()
-    if pending is not None: pending.append(blob)
-    path = path_for(blob)
-    root = Path(settings.PRIVATE_DOCUMENT_ROOT).absolute()
+    backend = adapter(blob)
     try:
-        root.mkdir(parents=True, exist_ok=True, mode=0o700)
-        (root / "objects").mkdir(exist_ok=True, mode=0o700)
-        path.parent.mkdir(exist_ok=True, mode=0o700)
-        path = path_for(blob)  # Validate again after directory creation.
-        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
-        with os.fdopen(os.open(path, flags, 0o600), "wb") as handle:
-            handle.write(data)
-            handle.flush()
-            os.fsync(handle.fileno())
+        backend.create(blob, data)
     except OSError as exc:
         raise Conflict("Private document storage unavailable") from exc
-    blob.save(force_insert=True)
+    pending=PENDING_WRITES.get()
+    if pending is not None: pending.append(blob)
+    try:
+        blob.save(force_insert=True)
+    except Exception:
+        # The immutable object was created by this call but has no database owner.
+        try:
+            verified_bytes(blob, wid)
+            backend.delete(blob)
+        except (OSError, Conflict):
+            from .operational_middleware import logger
+            logger.error('{"event":"private_blob_cleanup_failed","blob_id":"'+str(blob.pk)+'"}')
+        raise
     return blob
 
 
@@ -113,18 +103,30 @@ def verified_bytes(blob, workspace):
     from .service import Conflict, Missing
     if blob.workspace != str(workspace):
         raise Missing("Private document unavailable")
-    path = path_for(blob)
     try:
-        flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
-        with os.fdopen(os.open(path, flags), "rb") as handle:
-            if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
-                raise Conflict("Invalid private object type")
-            data = handle.read(blob.size+1)
+        data = adapter(blob).read(blob)
     except OSError as exc:
         raise Conflict("Private document unavailable") from exc
     if len(data) != blob.size or digest(data) != blob.sha256:
         raise Conflict("Private document integrity check failed")
     return data
+
+
+def remove(blob, workspace, before_delete=None):
+    """Internal rollback/purge operation; never an API or a legal-hold decision."""
+    from .service import Conflict, Missing
+    if blob.workspace != str(workspace):
+        raise Missing("Private document unavailable")
+    if blob.state != "purging" and models.PrivateBlob.objects.filter(pk=blob.pk).exists():
+        raise Conflict("Private object deletion requires a retention purge")
+    backend = adapter(blob)
+    if not backend.exists(blob):
+        return False
+    verified_bytes(blob, workspace)
+    if before_delete:
+        before_delete()  # Lease check and durable tombstone before irreversible removal.
+    backend.delete(blob)
+    return True
 
 
 def metadata(blob):
@@ -249,7 +251,14 @@ def scan(blob, actor):
     try:
         scanner = import_string(settings.DOCUMENT_SCANNER)()
         name = str(scanner.name)[:100]
-        verdict = scanner.scan(path_for(blob))
+        with adapter(blob).scan_file(blob) as scan_path:
+            # A remote adapter must materialize only the exact immutable bytes.
+            from .recovery_journal import file_hash
+            if file_hash(scan_path) != (blob.sha256, blob.size):
+                raise Conflict("Private document integrity check failed")
+            verdict = scanner.scan(scan_path)
+            if file_hash(scan_path) != (blob.sha256, blob.size):
+                raise Conflict("Private document integrity check failed")
         if verdict not in ("clean", "infected"):
             raise ScanUnavailable("Invalid scanner verdict")
         read(blob, blob.workspace, allow_quarantine=True)  # Reject bytes changed during scanning.

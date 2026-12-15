@@ -43,8 +43,7 @@ class AccountTests(TestCase):
     def verified_account(self,address,client=None):
         data,code=self.signup(address,client)
         self.call("/v1/auth/verify-email",{"code":code},client=client)
-        self.login(address,client)
-        return data
+        return self.login(address,client)
 
     def test_signup_verification_login_csrf_and_logout(self):
         blocked=self.client.post("/v1/auth/signup",data=json.dumps(dict(name="User",email="a@example.com",password=self.password)),
@@ -52,8 +51,9 @@ class AccountTests(TestCase):
         self.assertEqual(blocked.status_code,403)
         self.call("/v1/auth/signup",dict(name="User",email="a@example.com",password="123"),status=400)
         data,code=self.signup("First@Example.com")
-        self.assertEqual(data["email"],"first@example.com")
-        user=get_user_model().objects.get(pk=data["id"])
+        self.assertEqual(set(data),{"message"})
+        user=get_user_model().objects.get(username="first@example.com")
+        self.assertEqual(user.email,"first@example.com")
         self.assertTrue(user.check_password(self.password))
         self.assertNotEqual(user.password,self.password)
         self.login("first@example.com")
@@ -163,7 +163,7 @@ class AccountTests(TestCase):
         self.call("/v1/auth/verify-email",{"code":code},status=400)
         for _ in range(5):
             self.call("/v1/auth/login",dict(email="first@example.com",password="Wrong-password-429!"),status=401)
-        self.call("/v1/auth/login",dict(email="first@example.com",password=self.password),status=429)
-        models.AuthThrottle.objects.all().delete()
-        get_user_model().objects.filter(pk=data["id"]).update(is_active=False)
+        self.call("/v1/auth/login",dict(email="first@example.com",password="Wrong-password-429!"),status=429)
+        self.call("/v1/auth/login",dict(email="first@example.com",password=self.password))
+        get_user_model().objects.filter(username="first@example.com").update(is_active=False)
         self.call("/v1/auth/login",dict(email="first@example.com",password=self.password),status=401)

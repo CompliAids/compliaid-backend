@@ -88,10 +88,16 @@ def recent(request):
 
 def sensitive_action(request):
     path = request.path_info.rstrip("/")
+    if path.startswith('/v1/auth/signing-keys') or re.fullmatch(r'/v1/reports/[^/]+/(?:signatures|dpco-handoffs)(?:/.*)?',path): return 'audit_pack_signing'
     if request.method=="GET" and re.fullmatch(r"/v1/documents/[^/]+/versions/[0-9]+/export",path): return "document_final_export"
     if request.method=="GET" and re.fullmatch(r"/v1/workspaces/[^/]+/offboarding/exports/[^/]+/download",path):
         return "workspace_export_download"
     if request.method in ("GET","HEAD","OPTIONS"): return None
+    if "email-invitations" in path: return "dpco_email_invitation"
+    if path.startswith(("/v1/content-risk/","/v1/redacted-derivatives/")): return "content_risk_decision"
+    if re.fullmatch(r'/v1/reports/[^/]+/auditor/[^/]+(?:/.*)?',path): return 'auditor_engagement_action'
+    if re.fullmatch(r'/v1/auditor-tasks/[^/]+',path): return 'auditor_task_action'
+    if path.startswith('/v1/cycle-preparations/') or re.fullmatch(r'/v1/audit-cycles/[^/]+/(?:setup|carry-forward|owner-assignment)-proposals',path): return 'cycle_preparation_review'
     if path.startswith("/v1/library/publications"): return "library_publication"
     if path.startswith("/v1/library/document-templates"): return "document_template_review"
     if path.startswith(("/v1/documents/","/v1/document-inputs/")) and path.endswith(("/approve","/return","/withdraw")): return "document_review"
@@ -139,6 +145,8 @@ def category(request):
     if request.method=="POST" and path.startswith("/v1/auth/"): return "auth"
     if request.method=="GET" and (path.endswith("/original") or path.endswith("/download")): return "downloads"
     if request.method not in ("POST","PUT"): return None
+    if re.fullmatch(r'/v1/reports/[^/]+/auditor/[^/]+/deliverables(?:/[^/]+/content)?',path): return 'uploads'
+    if path=="/v1/evidence-intakes" or re.fullmatch(r"/v1/evidence-intakes/[^/]+/items/[^/]+/(?:content|refresh)",path): return "uploads"
     if path=="" or re.fullmatch(r"/v1/assessments/[^/]+/(?:evidence(?:/jobs)?|collector-bundles(?:/preview)?)",path): return "uploads"
     if re.fullmatch(r"/v1/assessments/[^/]+/(?:runs(?:/jobs)?|analyst/(?:retrieval|runs(?:/jobs)?)|evaluate)",path) or path.endswith("/retest"): return "assessments"
     if path.endswith(("/export","/export/jobs","/offboarding/exports")): return "exports"

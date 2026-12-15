@@ -18,8 +18,12 @@ PERMISSIONS={"audit.read","collectors.read","analyst.read","analyst.generate","a
     "remediation.read","remediation.comment","remediation.submit","remediation.retest","remediation.review",
     "reports.read","reports.create","reports.review","reports.export","reports.download","jobs.read"}
 READ_ONLY={p for p in PERMISSIONS if p.endswith((".read",".download"))}
+PERMISSIONS.update({'signatures.read','signatures.countersign'})
+READ_ONLY.add('signatures.read')
 REVIEW={"analyst.read","analyst.generate","analyst.review","documents.review","compliance.lifecycle","compliance.approve","compliance.manage","compliance.review","facts.review","assessments.run","assessments.review","remediation.retest","remediation.review","reports.create","reports.review","reports.export"}
 WRITE=PERMISSIONS-READ_ONLY
+PERMISSIONS.update({"auditor.review","deliverables.upload"})
+WRITE.update({"auditor.review","deliverables.upload"})
 
 
 @dataclass
@@ -43,6 +47,9 @@ def live(grant_id,user,wid=None,revision=None):
     if not grant or wid is not None and str(grant.workspace_id)!=str(wid): raise service.Missing("Access grant unavailable")
     user=grant.grantee  # Recheck current account/staff state, not the caller's cached user object.
     accounts.verified(user)
+    if (user.accountprofile.account_type=="external_dpco"
+            and not models.DPCOHandoff.objects.filter(grant=grant).exists()):
+        raise PermissionError("Standalone DPCO access requires a report engagement invitation.")
     now=timezone.now()
     if (not user.is_active or grant.status!="active" or grant.revoked_at or not grant.starts_at<=now<grant.expires_at
             or grant.workspace.state!="active" or revision is not None and grant.revision!=revision):
@@ -53,6 +60,9 @@ def live(grant_id,user,wid=None,revision=None):
         raise PermissionError("Support staff authority changed.")
     if grant.kind=="partner" and (user.is_staff or user.is_superuser):
         raise PermissionError("Platform staff must use approved support access.")
+    from .signatures import validate_handoff
+    try: validate_handoff(grant)
+    except service.Conflict: raise PermissionError('The signing engagement or its internal signature is no longer usable') from None
     return grant
 
 
@@ -125,6 +135,11 @@ def report_cases(snapshot):
 
 def check_report(report):
     if not current(): return
+    if report.snapshot.get('record_coverage',{}).get('auditor_records'): raise PermissionError('Auditor history annexes require a separate sharing scope')
+    if report.snapshot.get('record_coverage',{}).get('operational_records'):
+        raise PermissionError('Privacy operations require native workspace membership')
+    from .signatures import validate_handoff
+    validate_handoff(current(),report)
     if str(report.workspace_id)!=str(current().workspace_id): raise service.Missing("Report unavailable")
     permitted(*report.snapshot.get("record_coverage",{}).get("required_permissions",[]))
     if report.snapshot.get("plans") and not current().scope.get("workspace"):
@@ -172,6 +187,7 @@ def job_query(query):
 
 
 def job_permissions(kind):
+    if kind=="auditor_deliverable": return {"deliverables.upload","reports.read"}
     return {"ai_analyst":{"analyst.generate","analyst.read","assessments.read","evidence.read"},"extract_evidence":{"evidence.upload"},"assessment":{"assessments.run"},"audit_pack":{"reports.export","reports.read"}}.get(kind)
 
 
@@ -209,6 +225,11 @@ def guard(request):
     if grant.kind=="support" or request.method not in ("GET","HEAD","OPTIONS"):
         if not security.recent(request): raise PermissionError("Recent authentication required for delegated access.")
     path=request.path_info.rstrip("/"); read=request.method=="GET"
+    from .signatures import validate_handoff
+    signing=validate_handoff(grant)
+    if signing and path!='/v1/reports' and not path.startswith('/v1/reports/'+str(signing.report_id)):
+        if path.startswith('/v1/reports/'): raise service.Missing('Report unavailable within this signing handoff')
+        raise PermissionError('This DPCO engagement permits only the explicitly signed report')
     needed=None
     if re.fullmatch(r"/v1/records/[^/]+/[^/]+/audit",path) and read: needed={"audit.read"}
     elif path.startswith("/v1/library/") and read: needed=set()
@@ -295,10 +316,21 @@ def guard(request):
         except ValueError: report=None
         if not report: raise service.Missing("Report unavailable")
         check_report(report); tail=match[2] or ""
+        if tail.startswith('auditor/'):
+            if not signing: raise PermissionError('A report-bound signing engagement is required')
+            from .auditor import route_permissions
+            needed=route_permissions(request,tail)
+            permitted(*needed);request.delegated_permission=','.join(sorted(needed));return
+        if tail.startswith('signatures'):
+            if read and tail in ('signatures','signatures/export'): needed={'reports.read','signatures.read'}|({'reports.download'} if tail.endswith('/export') else set())
+            elif request.method=='POST' and tail in ('signatures','signatures/challenges') and signing: needed={'reports.read','signatures.read','signatures.countersign'}
+            if needed is None: raise PermissionError('Signing action unavailable through this grant')
+            permitted(*needed);request.delegated_permission=','.join(sorted(needed));return
         if read:
             if not tail: needed={"reports.read"}
             elif tail=="export": needed={"reports.read","reports.export"}
             elif tail=="export/download": needed={"reports.read","reports.download"}
+            elif tail in ("readable.pdf","attestation.pdf"): needed={"reports.read","reports.download","signatures.read"}
         elif request.method=="POST":
             if tail in ("export","export/jobs"): needed={"reports.read","reports.export"}
             elif tail=="review": needed={"reports.read","reports.review"}

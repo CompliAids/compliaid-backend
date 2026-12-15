@@ -5,6 +5,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from django.db import transaction
+from django.conf import settings
 from django.db.models import Count, F
 from django.http import JsonResponse
 from django.utils import timezone
@@ -14,10 +15,11 @@ from . import incident_controls
 from . import delegation
 from .scanning import ScanUnavailable
 from .db import queries
-from .evidence import ExtractionUnavailable, Invalid, LIMIT, extract, string
+from .evidence import ExtractionUnavailable, Invalid, LIMIT, EXTENSIONS, extract, string, store_extraction
 from .views import api, document
 
 KINDS = {"extract_evidence", "scan_evidence", "assessment", "audit_pack", "purge_content", "workspace_export", "ai_analyst", "collector_intake"}
+KINDS.add("auditor_deliverable")
 STATES = {"queued", "running", "retry_wait", "succeeded", "failed", "cancelled"}
 ACTIVE = {"queued", "running", "retry_wait"}
 
@@ -39,7 +41,7 @@ def principal(job):
         row = delegation.job_member(job) or workspaces.member(user, job.workspace_id)
     except (service.Missing, PermissionError) as exc:
         raise PermissionError("Workspace authorization changed") from exc
-    if row.role == "viewer" or job.kind not in ("extract_evidence","collector_intake") and row.role not in ("owner", "admin", "reviewer"):
+    if row.role == "viewer" or job.kind not in ("extract_evidence","collector_intake","auditor_deliverable") and row.role not in ("owner", "admin", "reviewer"):
         raise PermissionError("Current role cannot execute this operation")
     if job.kind == "purge_content" and row.role not in ("owner", "admin"):
         raise PermissionError("Purge execution requires an owner or administrator")
@@ -140,15 +142,20 @@ def enqueue(request, row, kind, payload, request_hash, key=None, evidence=None):
 
 @api("POST")
 def upload(request, case):
+    return submit_upload(request, case, request.GET.get("filename"), request.body)
+
+
+def submit_upload(request, case, filename, data, *, use_request_key=True):
+    """Shared quarantine/queue path for single uploads and durable multi-file sessions."""
     row = member(request, write=True)
-    name, data = string(request.GET.get("filename"), "filename", 200), request.body
+    name = string(filename, "filename", 200)
     if any(c in name for c in '/\\:\r\n') or not 0 < len(data) <= LIMIT:
         raise Invalid("Supply a plain filename and 1 byte to 5 MiB of original data.")
-    if Path(name).suffix.lower() not in (".pdf", ".txt", ".csv", ".json"):
-        raise Invalid("Accepted file types: PDF, TXT, CSV and JSON.")
+    if Path(name).suffix.lower() not in EXTENSIONS:
+        raise Invalid("Accepted file types: PDF, TXT, CSV, JSON, DOCX, XLSX, PNG and JPEG.")
     digest = service.digest(data)
     signature = service.digest(service.canonical(dict(kind="extract_evidence", case_id=case["id"], filename=name, digest=digest)).encode())
-    key, previous = replay(request, row, signature)
+    key, previous = replay(request, row, signature) if use_request_key else (None, None)
     if previous:
         return response(previous)
     version = models.Evidence.objects.filter(case_id=case["id"], filename=name).order_by("-seq").first()
@@ -159,6 +166,14 @@ def upload(request, case):
     else:
         private_storage.attach_evidence(version)
     payload = dict(case_id=case["id"], evidence_id=version.pk, digest=digest, extractor_version="intake/1")
+    existing = models.BackgroundJob.objects.filter(evidence=version, kind="extract_evidence").first()
+    if existing:
+        if (existing.workspace_id != row.workspace_id or existing.payload.get("case_id") != case["id"]
+                or existing.payload.get("evidence_id") != version.pk or existing.payload.get("digest") != digest):
+            raise service.Conflict("Existing document processing provenance is inconsistent.")
+        # Collector children carry parent-bundle fences in their immutable payload.
+        # Reusing those bytes must retain that job, authority and provenance.
+        payload = dict(existing.payload)
     return enqueue(request, row, "extract_evidence", payload, signature, key, version)
 
 
@@ -337,6 +352,10 @@ def claim(worker_id, workspace=None, lease_seconds=120):
     job = ready.order_by("available_at", "created_at", "pk").first()
     if not job:
         return None
+    # Uploads and collector members scan before extraction; keep the lease longer
+    # than the configured scanner deadline plus parsing/publication overhead.
+    if job.kind in ("extract_evidence","scan_evidence","collector_intake","auditor_deliverable"):
+        lease_seconds=max(lease_seconds,settings.DOCUMENT_SCAN_TIMEOUT+90)
     job.status, job.attempts = "running", job.attempts+1
     job.lease_token, job.lease_until = uuid4(), timezone.now()+timedelta(seconds=lease_seconds)
     job.save()
@@ -372,6 +391,9 @@ def report_for(job):
 @delegation.contextual_job
 def prepare(job):
     user = principal(job)
+    if job.kind == "auditor_deliverable":
+        from . import auditor
+        return auditor.prepare_job(job,user["actor"])
     if job.kind == "collector_intake":
         from . import collectors
         return collectors.prepare(job)
@@ -429,7 +451,13 @@ def complete_in_context(job,token,prepared):
     if job.status != "running" or job.lease_token != token or job.lease_until <= timezone.now():
         return False
     user = principal(job)
-    if job.kind == "collector_intake":
+    if job.kind == "auditor_deliverable":
+        from . import auditor
+        row=auditor.job_record(job)
+        if row.blob.state!="clean" or prepared is None: raise JobFailure("quarantine_blocked")
+        row.processing=prepared;row.save(update_fields=["processing"])
+        result=dict(deliverable_id=str(row.pk),requires_customer_review=True)
+    elif job.kind == "collector_intake":
         from . import collectors
         result = collectors.publish(job,prepared)
     elif job.kind == "extract_evidence":
@@ -442,6 +470,7 @@ def complete_in_context(job,token,prepared):
             status, rows = prepared
             models.Exhibit.objects.filter(version_id=version.pk).delete()
             queries.executemany("INSERT INTO exhibit(version,locator,body) VALUES(?,?,?)", [(version.pk,loc,body) for loc,body in rows])
+            store_extraction(version, rows)
             version.status, version.issue = status, None
             version.save(update_fields=["status", "issue"])
         result = dict(evidence_id=version.pk, status=version.status, seq=version.seq,

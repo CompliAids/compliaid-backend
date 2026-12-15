@@ -67,16 +67,6 @@ class ProvisionHistory(models.Model):
         db_table = "provision_history"
 
 
-class WorkspaceToken(models.Model):
-    digest = models.TextField(primary_key=True)
-    workspace = models.TextField()
-    actor = models.TextField()
-    role = models.TextField()
-
-    class Meta:
-        db_table = "token"
-
-
 class Assessment(models.Model):
     id = models.TextField(primary_key=True)
     workspace = models.TextField()
@@ -434,6 +424,7 @@ class VerificationDecision(models.Model):
 class AccountProfile(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL,on_delete=models.CASCADE)
     email_verified = models.BooleanField(default=False)
+    account_type = models.CharField(max_length=24,default="organisation",choices=[("organisation","Organisation"),("external_dpco","External DPCO")])
 
 
 class Workspace(models.Model):
@@ -631,7 +622,9 @@ class Notification(models.Model):
     id = models.UUIDField(primary_key=True,default=uuid4,editable=False)
     workspace = models.ForeignKey(Workspace,on_delete=models.PROTECT)
     recipient = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
-    task = models.ForeignKey(RemediationTask,on_delete=models.PROTECT,related_name="notifications")
+    task = models.ForeignKey(RemediationTask,null=True,on_delete=models.PROTECT,related_name="notifications")
+    operational_record = models.ForeignKey("OperationalRecord",null=True,on_delete=models.PROTECT,related_name="notifications")
+    auditor_engagement = models.ForeignKey("AuditorEngagement",null=True,on_delete=models.PROTECT,related_name="notifications")
     event = models.ForeignKey(RemediationEvent,null=True,on_delete=models.PROTECT)
     kind = models.CharField(max_length=40)
     dedupe_key = models.CharField(max_length=64)
@@ -641,7 +634,10 @@ class Notification(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["workspace","recipient","dedupe_key"],name="notification_recipient_key")]
+        constraints = [models.UniqueConstraint(fields=["workspace","recipient","dedupe_key"],name="notification_recipient_key"),
+            models.CheckConstraint(condition=(models.Q(task__isnull=False,operational_record__isnull=True,auditor_engagement__isnull=True)|
+                models.Q(task__isnull=True,operational_record__isnull=False,auditor_engagement__isnull=True)|
+                models.Q(task__isnull=True,operational_record__isnull=True,auditor_engagement__isnull=False)),name="notification_one_target")]
         indexes = [models.Index(fields=["workspace","recipient","read_at","created_at"],name="notification_inbox")]
 
 
@@ -772,6 +768,7 @@ class JobRequest(models.Model):
 
 
 class PrivateBlob(models.Model):
+    storage_backend = models.CharField(max_length=64, default="local", editable=False)
     id = models.UUIDField(primary_key=True,default=uuid4,editable=False)
     workspace = models.TextField()
     object_key = models.CharField(max_length=120,unique=True)
@@ -1176,3 +1173,553 @@ class CollectorMember(models.Model):
 
     class Meta:
         constraints=[models.UniqueConstraint(fields=["bundle","file_id"],name="collector_bundle_member")]
+
+
+class OperationalRecord(models.Model):
+    """Customer work, distinct from a control's legal/evidence decision."""
+    id = models.UUIDField(primary_key=True,default=uuid4,editable=False)
+    workspace = models.ForeignKey(Workspace,on_delete=models.PROTECT)
+    kind = models.CharField(max_length=24)
+    reference = models.CharField(max_length=100)
+    revision = models.PositiveIntegerField(default=0)
+    status = models.CharField(max_length=24,default="open")
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT,related_name="operational_work")
+    due_date = models.DateField()
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT,related_name="operational_records_created")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints=[models.UniqueConstraint(fields=["workspace","kind","reference"],name="operational_external_reference")]
+
+
+class OperationalRecordVersion(models.Model):
+    record = models.ForeignKey(OperationalRecord,on_delete=models.PROTECT,related_name="versions")
+    revision = models.PositiveIntegerField()
+    payload = models.JSONField()
+    sha256 = models.CharField(max_length=64)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints=[models.UniqueConstraint(fields=["record","revision"],name="operational_version")]
+
+
+class OperationalRecordEvent(models.Model):
+    record = models.ForeignKey(OperationalRecord,on_delete=models.PROTECT,related_name="events")
+    revision = models.PositiveIntegerField()
+    action = models.CharField(max_length=24)
+    reason = models.CharField(max_length=2000)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class EvidenceCatalogueEntry(models.Model):
+    evidence = models.OneToOneField(Evidence,on_delete=models.PROTECT,related_name="catalogue_entry")
+    category = models.CharField(max_length=80)
+    label = models.CharField(max_length=200)
+    period_start = models.DateField()
+    period_end = models.DateField()
+    tags = models.JSONField(default=list)
+    revision = models.PositiveIntegerField(default=1)
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
+
+
+class RegulatoryWatch(models.Model):
+    id = models.UUIDField(primary_key=True,default=uuid4,editable=False)
+    workspace = models.ForeignKey(Workspace,on_delete=models.PROTECT)
+    url = models.URLField(max_length=1500)
+    title = models.CharField(max_length=200)
+    control_ids = models.JSONField(default=list)
+    active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT,related_name="regulatory_watches")
+    checked_at = models.DateTimeField(null=True)
+    last_error = models.CharField(max_length=40,blank=True)
+    last_sha256 = models.CharField(max_length=64,blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints=[models.UniqueConstraint(fields=["workspace","url"],name="regulatory_watch_url")]
+
+
+class EvidenceCatalogueRevision(models.Model):
+    entry = models.ForeignKey(EvidenceCatalogueEntry,on_delete=models.PROTECT,related_name="history")
+    revision = models.PositiveIntegerField()
+    payload = models.JSONField()
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints=[models.UniqueConstraint(fields=["entry","revision"],name="evidence_classification_revision")]
+
+
+class RegulatoryObservation(models.Model):
+    watch = models.ForeignKey(RegulatoryWatch,on_delete=models.PROTECT,related_name="observations")
+    previous_sha256 = models.CharField(max_length=64,blank=True)
+    sha256 = models.CharField(max_length=64)
+    size = models.PositiveIntegerField()
+    change_record = models.OneToOneField(OperationalRecord,null=True,on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class SigningKey(models.Model):
+    id = models.UUIDField(primary_key=True,default=uuid4,editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
+    public_key = models.CharField(max_length=44)
+    fingerprint = models.CharField(max_length=64,unique=True)
+    label = models.CharField(max_length=100)
+    mfa_revision = models.PositiveIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    revoked_at = models.DateTimeField(null=True)
+    revocation_reason = models.CharField(max_length=2000,blank=True)
+
+
+class SigningChallenge(models.Model):
+    id = models.UUIDField(primary_key=True,default=uuid4,editable=False)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
+    purpose = models.CharField(max_length=16)
+    key = models.ForeignKey(SigningKey,null=True,on_delete=models.PROTECT)
+    report = models.ForeignKey(ComplianceReport,null=True,on_delete=models.PROTECT)
+    handoff = models.ForeignKey("DPCOHandoff",null=True,on_delete=models.PROTECT)
+    payload = models.JSONField()
+    payload_sha256 = models.CharField(max_length=64)
+    session_binding = models.CharField(max_length=64)
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class AuditSignature(models.Model):
+    id = models.UUIDField(primary_key=True,default=uuid4,editable=False)
+    report = models.ForeignKey(ComplianceReport,on_delete=models.PROTECT,related_name="signatures")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
+    key = models.ForeignKey(SigningKey,on_delete=models.PROTECT)
+    challenge = models.OneToOneField(SigningChallenge,on_delete=models.PROTECT)
+    kind = models.CharField(max_length=16)
+    parent = models.ForeignKey("self",null=True,on_delete=models.PROTECT)
+    handoff = models.OneToOneField("DPCOHandoff",null=True,on_delete=models.PROTECT,related_name="countersignature")
+    payload = models.JSONField()
+    signature = models.CharField(max_length=88)
+    public_key = models.CharField(max_length=44)
+    sha256 = models.CharField(max_length=64,unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints=[models.UniqueConstraint(fields=["report"],condition=models.Q(kind="internal"),name="one_internal_audit_signature")]
+
+
+class AuditSignatureRevocation(models.Model):
+    signature = models.OneToOneField(AuditSignature,on_delete=models.PROTECT,related_name="revocation")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL,null=True,on_delete=models.PROTECT)
+    reason = models.CharField(max_length=2000)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class DPCOHandoff(models.Model):
+    id = models.UUIDField(primary_key=True,default=uuid4,editable=False)
+    report = models.ForeignKey(ComplianceReport,on_delete=models.PROTECT,related_name="dpco_handoffs")
+    internal_signature = models.ForeignKey(AuditSignature,on_delete=models.PROTECT)
+    grant = models.OneToOneField("AccessGrant",on_delete=models.PROTECT,related_name="signing_handoff")
+    identity = models.JSONField()
+    downloaded_sha256 = models.CharField(max_length=64,blank=True)
+    downloaded_at = models.DateTimeField(null=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class SigningInvitationEmail(models.Model):
+    handoff = models.OneToOneField(DPCOHandoff,on_delete=models.PROTECT)
+    status = models.CharField(max_length=16,default="pending")
+    attempts = models.PositiveIntegerField(default=0)
+    next_attempt_at = models.DateTimeField(default=timezone.now)
+    sent_at = models.DateTimeField(null=True)
+    error_code = models.CharField(max_length=40,blank=True)
+
+
+class AuditCycle(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    workspace = models.ForeignKey(Workspace, on_delete=models.PROTECT)
+    name = models.CharField(max_length=200)
+    start = models.DateField()
+    end = models.DateField()
+    state = models.CharField(max_length=16, default="active", choices=[("active", "Active"), ("closed", "Closed")])
+    revision = models.PositiveIntegerField(default=1)
+    created_by = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(end__gte=models.F("start")), name="audit_cycle_dates"),
+            models.UniqueConstraint(fields=["workspace", "name"], name="audit_cycle_workspace_name")]
+
+
+class AuditCycleLink(models.Model):
+    """An explicit association; snapshots never replace the underlying review decisions."""
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    cycle = models.ForeignKey(AuditCycle, on_delete=models.PROTECT, related_name="links")
+    plan = models.ForeignKey(CompliancePlan, null=True, on_delete=models.PROTECT)
+    assessment = models.ForeignKey(Assessment, null=True, on_delete=models.PROTECT)
+    evidence = models.ForeignKey(Evidence, null=True, on_delete=models.PROTECT)
+    report = models.ForeignKey(ComplianceReport, null=True, on_delete=models.PROTECT)
+    snapshot = models.JSONField()
+    reason = models.CharField(max_length=2000)
+    linked_by = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    revoked_at = models.DateTimeField(null=True)
+    revoked_by = models.TextField(blank=True)
+    revocation_reason = models.CharField(max_length=2000, blank=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=(
+            models.Q(plan__isnull=False, assessment__isnull=True, evidence__isnull=True, report__isnull=True) |
+            models.Q(plan__isnull=True, assessment__isnull=False, evidence__isnull=True, report__isnull=True) |
+            models.Q(plan__isnull=True, assessment__isnull=True, evidence__isnull=False, report__isnull=True) |
+            models.Q(plan__isnull=True, assessment__isnull=True, evidence__isnull=True, report__isnull=False)
+        ), name="audit_cycle_one_target")] + [models.UniqueConstraint(fields=["cycle", kind],
+            condition=models.Q(**{kind+"__isnull": False, "revoked_at__isnull": True}),
+            name="audit_cycle_active_"+kind) for kind in ("plan", "assessment", "evidence", "report")]
+
+
+class AuditCycleEvent(models.Model):
+    cycle = models.ForeignKey(AuditCycle, on_delete=models.PROTECT, related_name="events")
+    revision = models.PositiveIntegerField()
+    action = models.CharField(max_length=24)
+    actor = models.TextField()
+    reason = models.CharField(max_length=2000)
+    data = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["cycle", "revision"], name="audit_cycle_event_revision")]
+
+
+class EvidenceIntake(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    workspace = models.ForeignKey(Workspace, on_delete=models.PROTECT)
+    title = models.CharField(max_length=200)
+    request_key = models.CharField(max_length=100)
+    request_hash = models.CharField(max_length=64)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["workspace", "request_key"], name="evidence_intake_request_key")]
+
+
+class EvidenceIntakeItem(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    intake = models.ForeignKey(EvidenceIntake, on_delete=models.PROTECT, related_name="items")
+    client_ref = models.CharField(max_length=60)
+    assessment = models.ForeignKey(Assessment, on_delete=models.PROTECT)
+    filename = models.CharField(max_length=200)
+    sha256 = models.CharField(max_length=64)
+    size = models.PositiveIntegerField()
+    control_id = models.CharField(max_length=20)
+    period_start = models.DateField()
+    period_end = models.DateField()
+    scope_snapshot = models.JSONField()
+    state = models.CharField(max_length=20, default="waiting_upload")
+    evidence = models.ForeignKey(Evidence, null=True, on_delete=models.PROTECT)
+    job = models.ForeignKey(BackgroundJob, null=True, on_delete=models.PROTECT)
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT)
+    revision = models.PositiveIntegerField(default=1)
+    receipt = models.JSONField(default=dict)
+    observations = models.JSONField(default=list)
+    observation_hash = models.CharField(max_length=64, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["intake", "client_ref"], name="intake_item_client_ref"),
+            models.CheckConstraint(condition=models.Q(period_end__gte=models.F("period_start")), name="intake_item_period")]
+
+
+class EvidenceIntakeEvent(models.Model):
+    intake = models.ForeignKey(EvidenceIntake, on_delete=models.PROTECT, related_name="events")
+    item = models.ForeignKey(EvidenceIntakeItem, null=True, on_delete=models.PROTECT)
+    action = models.CharField(max_length=30)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    data = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class EvidenceIntakeReview(models.Model):
+    item = models.ForeignKey(EvidenceIntakeItem, on_delete=models.PROTECT, related_name="reviews")
+    revision = models.PositiveIntegerField()
+    evidence = models.ForeignKey(Evidence, on_delete=models.PROTECT)
+    sha256 = models.CharField(max_length=64)
+    observation_hash = models.CharField(max_length=64)
+    outcome = models.CharField(max_length=24)
+    reason = models.CharField(max_length=2000)
+    display_name = models.CharField(max_length=200, blank=True)
+    reviewer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["item", "revision"], name="intake_review_revision")]
+
+
+class EvidenceExtraction(models.Model):
+    evidence = models.OneToOneField(Evidence, on_delete=models.PROTECT, related_name="extraction")
+    sha256 = models.CharField(max_length=64)
+    metadata = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class CyclePreparation(models.Model):
+    id = models.UUIDField(primary_key=True,default=uuid4,editable=False)
+    workspace = models.ForeignKey(Workspace,on_delete=models.PROTECT)
+    cycle = models.ForeignKey(AuditCycle,on_delete=models.PROTECT,related_name='preparations')
+    source_cycle = models.ForeignKey(AuditCycle,null=True,on_delete=models.PROTECT,related_name='carry_forward_proposals')
+    kind = models.CharField(max_length=24)
+    revision = models.PositiveIntegerField(default=1)
+    status = models.CharField(max_length=20,default='proposed')
+    payload = models.JSONField()
+    sha256 = models.CharField(max_length=64)
+    request_key = models.CharField(max_length=100)
+    request_hash = models.CharField(max_length=64)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL,null=True,on_delete=models.PROTECT,related_name='+')
+    result = models.JSONField(default=dict)
+    result_sha256 = models.CharField(max_length=64,blank=True)
+    expires_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints=[models.UniqueConstraint(fields=['workspace','request_key'],name='cycle_preparation_request')]
+
+
+class CyclePreparationEvent(models.Model):
+    preparation = models.ForeignKey(CyclePreparation,on_delete=models.PROTECT,related_name='events')
+    revision = models.PositiveIntegerField()
+    action = models.CharField(max_length=24)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL,null=True,on_delete=models.PROTECT)
+    reason = models.CharField(max_length=2000)
+    data = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints=[models.UniqueConstraint(fields=['preparation','revision'],name='cycle_preparation_revision')]
+
+
+class ContentRiskObservation(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    evidence = models.ForeignKey(Evidence, null=True, on_delete=models.PROTECT)
+    deliverable = models.ForeignKey('AuditorDeliverable', null=True, on_delete=models.PROTECT)
+    sha256 = models.CharField(max_length=64)
+    rules_version = models.CharField(max_length=40)
+    fingerprint = models.CharField(max_length=64)
+    payload = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=(models.Q(evidence__isnull=False,deliverable__isnull=True)|models.Q(evidence__isnull=True,deliverable__isnull=False)),name='content_risk_one_source')]
+
+
+class ContentRiskDecision(models.Model):
+    observation = models.ForeignKey(ContentRiskObservation, on_delete=models.PROTECT, related_name='decisions')
+    revision = models.PositiveIntegerField()
+    outcome = models.CharField(max_length=24)
+    reason = models.CharField(max_length=2000)
+    reviewer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['observation','revision'],name='content_risk_decision_revision')]
+
+
+class RedactedDerivative(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    source = models.ForeignKey(ContentRiskObservation, on_delete=models.PROTECT)
+    evidence = models.OneToOneField(Evidence, on_delete=models.PROTECT)
+    ranges = models.JSONField()
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name='+')
+    approval_reason = models.CharField(max_length=2000, blank=True)
+    approved_at = models.DateTimeField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class DPCOEmailInvitation(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    report = models.ForeignKey(ComplianceReport, on_delete=models.PROTECT)
+    internal_signature = models.ForeignKey('AuditSignature', on_delete=models.PROTECT)
+    email = models.EmailField()
+    identity = models.JSONField()
+    capabilities = models.JSONField()
+    reason = models.CharField(max_length=2000)
+    expires_at = models.DateTimeField()
+    status = models.CharField(max_length=16, default='offered')
+    revision = models.PositiveIntegerField(default=1)
+    request_key = models.CharField(max_length=100)
+    request_hash = models.CharField(max_length=64)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    handoff = models.OneToOneField('DPCOHandoff', null=True, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['report','request_key'],name='dpco_email_invitation_request')]
+
+
+class DPCOEmailDelivery(models.Model):
+    invitation = models.ForeignKey(DPCOEmailInvitation, on_delete=models.PROTECT, related_name='deliveries')
+    generation = models.PositiveIntegerField()
+    status = models.CharField(max_length=16, default='pending')
+    attempts = models.PositiveIntegerField(default=0)
+    next_attempt_at = models.DateTimeField(default=timezone.now)
+    sent_at = models.DateTimeField(null=True)
+    error_code = models.CharField(max_length=50, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['invitation','generation'],name='dpco_email_delivery_generation')]
+
+
+class DPCOEmailInvitationEvent(models.Model):
+    invitation = models.ForeignKey(DPCOEmailInvitation, on_delete=models.PROTECT, related_name='events')
+    revision = models.PositiveIntegerField()
+    action = models.CharField(max_length=24)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT)
+    reason = models.CharField(max_length=2000)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['invitation','revision'],name='dpco_email_invitation_revision')]
+
+
+class AuditorEngagement(models.Model):
+    handoff = models.OneToOneField(DPCOHandoff, primary_key=True, on_delete=models.PROTECT, related_name="audit_review")
+    require_review = models.BooleanField(default=True)
+    revision = models.PositiveIntegerField(default=1)
+    state = models.CharField(max_length=24, default="in_review")
+    completion = models.JSONField(default=dict)
+    completion_sha256 = models.CharField(max_length=64, blank=True)
+
+
+class AuditorArtifact(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    engagement = models.ForeignKey(AuditorEngagement, on_delete=models.PROTECT, related_name="artifacts")
+    key = models.CharField(max_length=64)
+    snapshot = models.JSONField()
+    status = models.CharField(max_length=32, default="pending")
+    latest_submission = models.ForeignKey("AuditorResubmission", null=True, on_delete=models.PROTECT, related_name="+")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["engagement", "key"], name="auditor_artifact_identity")]
+
+
+class AuditorResubmission(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    artifact = models.ForeignKey(AuditorArtifact, on_delete=models.PROTECT, related_name="submissions")
+    evidence = models.ForeignKey(Evidence, on_delete=models.PROTECT)
+    sha256 = models.CharField(max_length=64)
+    note = models.CharField(max_length=2000)
+    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class AuditorEvent(models.Model):
+    engagement = models.ForeignKey(AuditorEngagement, on_delete=models.PROTECT, related_name="events")
+    revision = models.PositiveIntegerField()
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    action = models.CharField(max_length=32)
+    data = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["engagement", "revision"], name="auditor_event_revision")]
+
+
+class AuditorDeliverable(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    engagement = models.ForeignKey(AuditorEngagement, on_delete=models.PROTECT, related_name="deliverables")
+    kind = models.CharField(max_length=32)
+    version = models.PositiveIntegerField()
+    filename = models.CharField(max_length=200, blank=True)
+    sha256 = models.CharField(max_length=64, blank=True)
+    size = models.PositiveIntegerField(default=0)
+    metadata = models.JSONField()
+    processing = models.JSONField(default=dict)
+    request_key = models.CharField(max_length=100)
+    request_hash = models.CharField(max_length=64)
+    blob = models.ForeignKey(PrivateBlob, null=True, on_delete=models.PROTECT)
+    job = models.ForeignKey(BackgroundJob, null=True, on_delete=models.PROTECT)
+    content_status = models.CharField(max_length=20, default="awaiting_upload")
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    purged_at = models.DateTimeField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["engagement", "kind", "version"], name="auditor_deliverable_version"),
+            models.UniqueConstraint(fields=["engagement", "request_key"], name="auditor_deliverable_request")]
+
+
+class AuditorDeliverableReview(models.Model):
+    deliverable = models.ForeignKey(AuditorDeliverable, on_delete=models.PROTECT, related_name="reviews")
+    outcome = models.CharField(max_length=20)
+    sha256 = models.CharField(max_length=64, blank=True)
+    reason = models.CharField(max_length=2000)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class AuditorFilingAssertion(models.Model):
+    deliverable = models.ForeignKey(AuditorDeliverable, on_delete=models.PROTECT, related_name="filing_assertions")
+    status = models.CharField(max_length=32)
+    sha256 = models.CharField(max_length=64)
+    reason = models.CharField(max_length=2000)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class AuditorReturnManifest(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    engagement = models.ForeignKey(AuditorEngagement, on_delete=models.PROTECT, related_name="return_manifests")
+    payload = models.JSONField()
+    sha256 = models.CharField(max_length=64)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class AuditorRecommendation(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    engagement = models.ForeignKey(AuditorEngagement, on_delete=models.PROTECT, related_name="recommendations")
+    artifact = models.ForeignKey(AuditorArtifact, null=True, on_delete=models.PROTECT)
+    deliverable = models.ForeignKey(AuditorDeliverable, null=True, on_delete=models.PROTECT)
+    source_snapshot = models.JSONField()
+    title = models.CharField(max_length=200)
+    recommendation = models.CharField(max_length=4000)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    status = models.CharField(max_length=20, default="proposed")
+    triage_request = models.JSONField(default=dict)
+    task = models.OneToOneField("AuditorTask", null=True, on_delete=models.PROTECT, related_name="recommendation")
+    existing_task = models.ForeignKey(RemediationTask, null=True, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=(models.Q(artifact__isnull=False, deliverable__isnull=True) |
+            models.Q(artifact__isnull=True, deliverable__isnull=False)), name="auditor_recommendation_source")]
+
+
+class AuditorTask(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    workspace = models.ForeignKey(Workspace, on_delete=models.PROTECT)
+    title = models.CharField(max_length=200)
+    source = models.JSONField()
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    due_date = models.DateField()
+    status = models.CharField(max_length=24, default="open")
+    revision = models.PositiveIntegerField(default=1)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    submission = models.JSONField(default=dict)
+    submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class AuditorTaskEvent(models.Model):
+    task = models.ForeignKey(AuditorTask, on_delete=models.PROTECT, related_name="events")
+    revision = models.PositiveIntegerField()
+    action = models.CharField(max_length=24)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    data = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["task", "revision"], name="auditor_task_event_revision")]

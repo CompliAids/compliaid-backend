@@ -3,8 +3,10 @@ import os
 from pathlib import Path
 from secrets import token_urlsafe
 from cryptography.fernet import Fernet
+from .security_config import trusted_networks, csrf_origins, bounded_integer, clamd_endpoint
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+AUDIT_PDF_FONT_PATH = os.environ.get('AUDIT_PDF_FONT_PATH','')
 (BASE_DIR / "var").mkdir(exist_ok=True)
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
 SECURITY_PRODUCTION = os.environ.get("COMPLIANCE_ENV","development") == "production"
@@ -20,11 +22,21 @@ if not SECRET_KEY:
     SECRET_KEY = secret_file.read_text()
 DEBUG = False
 ALLOWED_HOSTS = [h.strip() for h in os.environ.get("DJANGO_ALLOWED_HOSTS","127.0.0.1,localhost,[::1]").split(",") if h.strip()]
-LOCAL_DEV = os.environ.get("COMPLIANCE_AUTH_REQUIRED",os.environ.get("COMPLIANCE_REQUIRE_TOKEN", "1")) != "1"
-if SECURITY_PRODUCTION and LOCAL_DEV:
-    raise RuntimeError("Shared development access cannot be enabled in production.")
+if "COMPLIANCE_REQUIRE_TOKEN" in os.environ:
+    raise RuntimeError("COMPLIANCE_REQUIRE_TOKEN is retired; use authenticated account sessions.")
+if os.environ.get("COMPLIANCE_AUTH_REQUIRED", "1") != "1":
+    raise RuntimeError("Anonymous development access is removed; use authenticated account sessions.")
+LOCAL_DEV = False  # Compatibility flag for old development views; never an authentication grant.
 INSTALLED_APPS = ["django.contrib.contenttypes", "django.contrib.auth", "django.contrib.sessions", "backend"]
-MIDDLEWARE = ["backend.operational_middleware.RequestLogMiddleware", "django.middleware.security.SecurityMiddleware", "django.contrib.sessions.middleware.SessionMiddleware",
+proxy_flag = os.environ.get("COMPLIANCE_PROXY_ENABLED", "0")
+if proxy_flag not in ("0", "1"):
+    raise RuntimeError("COMPLIANCE_PROXY_ENABLED must be 0 or 1.")
+TRUSTED_PROXY_ENABLED = proxy_flag == "1"
+TRUSTED_PROXY_NETWORKS = trusted_networks(os.environ.get("COMPLIANCE_TRUSTED_PROXIES", ""), TRUSTED_PROXY_ENABLED)
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https") if TRUSTED_PROXY_ENABLED else None
+USE_X_FORWARDED_HOST = False
+CSRF_TRUSTED_ORIGINS = csrf_origins(os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", ""), SECURITY_PRODUCTION)
+MIDDLEWARE = ["backend.proxy.TrustedProxyMiddleware", "backend.operational_middleware.RequestLogMiddleware", "django.middleware.security.SecurityMiddleware", "django.contrib.sessions.middleware.SessionMiddleware",
               "django.contrib.auth.middleware.AuthenticationMiddleware", "backend.security_middleware.SecurityMiddleware", "backend.middleware.WorkspaceMiddleware"]
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
@@ -42,6 +54,8 @@ USE_TZ = True
 TIME_ZONE = "Africa/Lagos"
 STATIC_URL = "/static/"
 PRIVATE_DOCUMENT_ROOT = Path(os.environ.get("PRIVATE_DOCUMENT_ROOT") or BASE_DIR / "var" / "private-documents")
+PRIVATE_STORAGE_DEFAULT = "local"
+PRIVATE_STORAGE_BACKENDS = {"local": "backend.storage_backends.LocalPrivateStorage"}
 RECOVERY_BACKUP_ROOT = Path(os.environ.get("RECOVERY_BACKUP_ROOT") or BASE_DIR / "var" / "recovery-backups")
 RECOVERY_JOURNAL_ROOT = Path(os.environ.get("RECOVERY_JOURNAL_ROOT") or BASE_DIR / "var" / "recovery-journal")
 RECOVERY_RESTORE_ROOT = Path(os.environ.get("RECOVERY_RESTORE_ROOT") or BASE_DIR / "var" / "recovery-staging")
@@ -51,13 +65,19 @@ MONITOR_BACKUP_HOURS = int(os.environ.get("MONITOR_BACKUP_HOURS","24"))
 MONITOR_RECOVERY_DAYS = int(os.environ.get("MONITOR_RECOVERY_DAYS","7"))
 MONITOR_MIN_FREE_BYTES = int(os.environ.get("MONITOR_MIN_FREE_BYTES",str(100*1024*1024)))
 MONITOR_ERROR_THRESHOLD = int(os.environ.get("MONITOR_ERROR_THRESHOLD","5"))
-MONITOR_SCANNER_TIMEOUT = int(os.environ.get("MONITOR_SCANNER_TIMEOUT","3"))
+MONITOR_SCANNER_TIMEOUT = bounded_integer("MONITOR_SCANNER_TIMEOUT",os.environ.get("MONITOR_SCANNER_TIMEOUT","5"),60)
 LOGGING = {"version":1,"disable_existing_loggers":False,
     "handlers":{"operations":{"class":"logging.StreamHandler"}},
     "loggers":{"compliance.operations":{"handlers":["operations"],"level":"INFO","propagate":False}}}
 DOCUMENT_SCANNER = os.environ.get("DOCUMENT_SCANNER", "backend.scanning.ClamAVScanner")
+DOCUMENT_OCR_EXECUTABLE = os.environ.get("DOCUMENT_OCR_EXECUTABLE", "")
 CLAMSCAN_PATH = os.environ.get("CLAMSCAN_PATH", "clamscan")
-DOCUMENT_SCAN_TIMEOUT = int(os.environ.get("DOCUMENT_SCAN_TIMEOUT", "30"))
+DOCUMENT_SCAN_TIMEOUT = bounded_integer("DOCUMENT_SCAN_TIMEOUT",os.environ.get("DOCUMENT_SCAN_TIMEOUT", "120"),600)
+CLAMSCAN_HEALTH_TIMEOUT = bounded_integer("CLAMSCAN_HEALTH_TIMEOUT",os.environ.get("CLAMSCAN_HEALTH_TIMEOUT","90"),600)
+CLAMSCAN_HEALTH_CACHE_SECONDS = bounded_integer("CLAMSCAN_HEALTH_CACHE_SECONDS",os.environ.get("CLAMSCAN_HEALTH_CACHE_SECONDS","15"),60)
+CLAMD_CONNECT_TIMEOUT = bounded_integer("CLAMD_CONNECT_TIMEOUT",os.environ.get("CLAMD_CONNECT_TIMEOUT","3"),30)
+CLAMD_PORT = bounded_integer("CLAMD_PORT",os.environ.get("CLAMD_PORT","3310"),65535)
+CLAMD_HOST,CLAMD_SOCKET = clamd_endpoint(os.environ.get("CLAMD_HOST","127.0.0.1"),os.environ.get("CLAMD_SOCKET",""))
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME":"django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME":"django.contrib.auth.password_validation.MinimumLengthValidator"},
@@ -66,6 +86,7 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 EMAIL_BACKEND = os.environ.get("DJANGO_EMAIL_BACKEND","django.core.mail.backends.console.EmailBackend")
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL","noreply@localhost")
+COMPLIANCE_FRONTEND_ORIGIN = os.environ.get("COMPLIANCE_FRONTEND_ORIGIN", "" if SECURITY_PRODUCTION else "http://127.0.0.1:3000")
 EMAIL_TIMEOUT = int(os.environ.get("DJANGO_EMAIL_TIMEOUT", "15"))
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
@@ -87,6 +108,11 @@ if not MFA_ENCRYPTION_KEY and not SECURITY_PRODUCTION:
     except FileExistsError:
         pass
     MFA_ENCRYPTION_KEY = mfa_key_file.read_text().strip()
+if SECURITY_PRODUCTION:
+    try:
+        Fernet(MFA_ENCRYPTION_KEY.encode())
+    except (ValueError, TypeError):
+        raise RuntimeError("Set a valid MFA_ENCRYPTION_KEY for production.") from None
 SECURE_SSL_REDIRECT = SECURITY_PRODUCTION
 SECURE_HSTS_SECONDS = 31536000 if SECURITY_PRODUCTION else 0
 SECURE_CONTENT_TYPE_NOSNIFF = True

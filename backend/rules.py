@@ -5,13 +5,6 @@ from .evidence import Invalid, string
 from . import control_registry as registry
 
 VERSION = "C08/1"
-FIELDS = {
-    "licence": ("class",), "schedule": ("cadence",), "full_roster": (),
-    "grant": ("account", "permission"), "decision": ("account", "permission", "action", "reason", "reviewer"),
-    "ticket_closed": ("account", "permission"), "effective_state": ("account", "permission", "state"),
-    "role_ended": ("account", "permission"), "review_skipped": ("reason",),
-}
-FIELDS.update(registry.FIELDS)
 
 
 def version(control):
@@ -29,12 +22,11 @@ def instant(value):
 
 
 def validate_fact(raw, case, available):
-    if not isinstance(raw, dict) or not isinstance(raw.get("kind"), str) or raw["kind"] not in FIELDS:
+    if not isinstance(raw, dict) or not isinstance(raw.get("kind"), str) or raw["kind"] not in registry.KNOWN_KINDS:
         raise Invalid("Unrecognised fact kind")
     kind = raw["kind"]
-    allowed = set(FIELDS) - set(registry.FIELDS) if case.get("control", "C08") == "C08" else registry.KINDS.get(case["control"], set())
-    if kind not in allowed:
-        raise Invalid("Fact kind does not belong to this assessment control")
+    control = case.get("control", "C08")
+    fields = registry.fields_for(control, kind)
     eid = string(raw.get("version"), "evidence version")
     loc = string(raw.get("locator"), "locator")
     if (eid, loc) not in available:
@@ -43,10 +35,10 @@ def validate_fact(raw, case, available):
     stamp = instant(fact["at"])
     # The assessment date interval uses Lagos local time.
     day = stamp.astimezone(timezone(timedelta(hours=1))).date().isoformat()
-    if day > case["end"] or day < case["start"] and kind not in registry.PREPERIOD:
+    if day > case["end"] or day < case["start"] and not registry.allows_preperiod(control, kind):
         raise Invalid("Fact is outside the assessment period; use the effective observation within scope")
-    for field in FIELDS[kind]:
-        fact[field] = string(raw.get(field), field, 8000 if case["control"]=="C11" and kind=="response_plan_field" and field=="value" else 2000 if case["control"] in ("C02","C03","C04","C11") else 1000)
+    for field in fields:
+        fact[field] = string(raw.get(field), field, 8000 if control=="C11" and kind=="response_plan_field" and field=="value" else 2000 if control in ("C02","C03","C04","C11") else 1000)
     if kind == "full_roster":
         count = raw.get("pair_count")
         if type(count) is not int or not 0 <= count <= 5000:
@@ -56,7 +48,7 @@ def validate_fact(raw, case, available):
         raise Invalid("Decision action must be retain or remove")
     if kind == "effective_state" and fact["state"] not in ("present", "absent"):
         raise Invalid("Effective state must be present or absent")
-    return registry.validate(fact, raw, case) if kind in registry.FIELDS else fact
+    return registry.validate(fact, raw, case) if control != "C08" else fact
 
 
 def evaluate(facts, control="C08", case=None):

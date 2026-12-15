@@ -59,6 +59,9 @@ def report_for(request, rid, review_only=False):
     report = models.ComplianceReport.objects.filter(pk=rid, workspace=row.workspace).first()
     if not report or (row.role not in REVIEW_ROLES and state(report) != "approved"):
         raise service.Missing("Report unavailable")
+    if row.role not in REVIEW_ROLES and report.snapshot.get('record_coverage',{}).get('operational_records'):
+        raise service.Missing('Report unavailable')
+    if row.role not in REVIEW_ROLES and report.snapshot.get('record_coverage',{}).get('auditor_records'): raise service.Missing('Report unavailable')
     from .delegation import check_report
     check_report(report)
     return report
@@ -90,7 +93,7 @@ def identifiers(raw, field, maximum, required=False):
     return raw
 
 
-def build_snapshot(request, title, run_ids, plan_ids, document_version_ids=(), analyst_run_ids=()):
+def build_snapshot(request, title, run_ids, plan_ids, document_version_ids=(), analyst_run_ids=(), operational_record_ids=(), auditor_engagement_ids=()):
     user = request.principal
     selected = list(models.Run.objects.filter(pk__in=run_ids, case__workspace=user["workspace"]))
     from .delegation import require_cases,current
@@ -143,7 +146,11 @@ def build_snapshot(request, title, run_ids, plan_ids, document_version_ids=(), a
             source_actors.add(submission["submitted_by"])
     from . import record_coverage
     coverage,extra_evidence,extra_sources,extra_actors=record_coverage.build(user["workspace"],entries,
-        document_version_ids,analyst_run_ids,evidence_ids)
+        document_version_ids,analyst_run_ids,evidence_ids,operational_record_ids)
+    if auditor_engagement_ids:
+        from .auditor import annex
+        coverage['auditor_records'],auditor_actors=annex(user['workspace'],auditor_engagement_ids)
+        extra_actors.update(auditor_actors)
     evidence_ids.update(extra_evidence); source_hashes.update(extra_sources); source_actors.update(extra_actors)
     if len(evidence_ids) > 200:
         raise Invalid("Select a scope with at most 200 evidence versions.")
@@ -155,6 +162,9 @@ def build_snapshot(request, title, run_ids, plan_ids, document_version_ids=(), a
         source_actors.add(version.actor)
         evidence.append(dict(id=version.pk, assessment_id=version.case_id, filename=version.filename,
             seq=version.seq, sha256=version.digest, status=version.status, actor=version.actor, created=version.created))
+        from .content_risk import evidence_provenance
+        provenance,actors=evidence_provenance(version)
+        if provenance: evidence[-1]['redacted_derivative']=provenance;source_actors.update(actors)
     plans = []
     for pid in plan_ids:
         plan = planning.plan_for(user, planning.uid(pid))
@@ -227,10 +237,16 @@ def collection(request):
     row = member(request)
     if request.method == "GET":
         rows = models.ComplianceReport.objects.filter(workspace=row.workspace)
+        from .audit_cycles import filter_ids
+        cycle_ids = filter_ids(request, "report")
+        if cycle_ids is not None:
+            rows = rows.filter(pk__in=cycle_ids)
         from .delegation import report_query
         rows=report_query(rows)
         if row.role not in REVIEW_ROLES:
             rows = rows.filter(decision__outcome="approved", reportwithdrawal__isnull=True)
+            rows = rows.exclude(snapshot__record_coverage__has_key='operational_records')
+            rows = rows.exclude(snapshot__record_coverage__has_key='auditor_records')
         status = request.GET.get("status")
         if status is not None:
             if status == "withdrawn":
@@ -251,13 +267,15 @@ def collection(request):
             reports=[serialise(r) for r in rows.order_by("-created_at", "-pk")[offset:offset+limit]])
     reviewer(request)
     body = document(request)
-    if set(body) - {"title", "run_ids", "plan_ids", "supersedes_id", "document_version_ids", "analyst_run_ids"}:
-        raise Invalid("Use title, run_ids, optional plan_ids, supersedes_id, document_version_ids and analyst_run_ids.")
+    if set(body) - {"title", "run_ids", "plan_ids", "supersedes_id", "document_version_ids", "analyst_run_ids", "operational_record_ids", "audit_cycle_id", "auditor_engagement_ids"}:
+        raise Invalid("Use title, run_ids, optional plan_ids, supersedes_id, document_version_ids, analyst_run_ids, operational_record_ids, auditor_engagement_ids and audit_cycle_id.")
     title = string(body.get("title"), "title", 200)
     run_ids = identifiers(body.get("run_ids"), "run_ids", 50, required=True)
     plan_ids = identifiers(body.get("plan_ids", []), "plan_ids", 20)
     document_ids=identifiers(body.get("document_version_ids",[]),"document_version_ids",20)
     analyst_ids=identifiers(body.get("analyst_run_ids",[]),"analyst_run_ids",20)
+    operational_ids=identifiers(body.get('operational_record_ids',[]),'operational_record_ids',20)
+    auditor_ids=identifiers(body.get('auditor_engagement_ids',[]),'auditor_engagement_ids',20)
     request_hash = service.digest(encoded(body))
     key = request.headers.get("Idempotency-Key")
     if key is not None:
@@ -274,13 +292,25 @@ def collection(request):
         if not isinstance(body["supersedes_id"], str):
             raise Invalid("supersedes_id must be a report UUID string or null.")
         supersedes = report_for(request, planning.uid(body["supersedes_id"]), review_only=True)
-    snapshot = build_snapshot(request, title, run_ids, plan_ids, document_ids, analyst_ids)
+    snapshot = build_snapshot(request, title, run_ids, plan_ids, document_ids, analyst_ids, operational_ids,auditor_ids)
+    cycle = None
+    if "audit_cycle_id" in body:
+        from .audit_cycles import report_context
+        cycle, snapshot["audit_cycle"] = report_context(request, body["audit_cycle_id"], snapshot)
+        for record in snapshot.get('record_coverage',{}).get('auditor_records',[]):
+            original=models.ComplianceReport.objects.get(pk=record['engagement']['report_id'])
+            if original.snapshot.get('audit_cycle',{}).get('id')!=str(cycle.pk):
+                raise Invalid('Auditor return annexes must belong to the selected audit cycle')
     raw = encoded(snapshot)
     if len(raw) > MAX_BYTES:
         raise Invalid("Report snapshot exceeds 50 MiB; select fewer runs.")
     report = models.ComplianceReport.objects.create(workspace=row.workspace, title=title, supersedes=supersedes,
         request_key=key, request_hash=request_hash, snapshot=snapshot, snapshot_sha256=service.digest(raw),
         created_by=request.principal["actor"])
+    if cycle is not None:
+        from .audit_cycles import attach, target
+        _, cycle_snapshot = target(request, cycle, "report", str(report.pk))
+        attach(request, cycle, "report", report, cycle_snapshot, cycle.revision, "Report created with captured audit-cycle context.")
     audit(request, report, "snapshot_created")
     return serialise(report, full=True)
 
@@ -367,8 +397,14 @@ def archive_for(report):
         add("requirements.json",encoded(snapshot["requirements"]))
     if snapshot.get("record_coverage"):
         add("records/index.json",encoded(snapshot["record_coverage"]))
+        if snapshot['record_coverage'].get('auditor_records'):
+            from .auditor import annex_file
+            for record in snapshot['record_coverage']['auditor_records']:
+                for ref in record['files']: add('returned/'+ref['id']+'.bin',annex_file(report.workspace_id,ref))
         for key in ("input_versions","document_versions","analyst_records","collector_records","audit_history"):
             add("records/"+key+".json",encoded(snapshot["record_coverage"][key]))
+        if snapshot['record_coverage'].get('operational_records'):
+            add('records/operational_records.json',encoded(snapshot['record_coverage']['operational_records']))
     add("sources/index.json", encoded(snapshot["sources"]))
     if snapshot.get("library_publications"):
         add("sources/publications.json",encoded(snapshot["library_publications"]))
@@ -460,6 +496,9 @@ def download(request, rid):
     if len(data) != pack.size or service.digest(data) != pack.sha256:
         raise service.Conflict("Audit pack integrity check failed.")
     audit(request, report, "export_downloaded")
+    if current():
+        from .signatures import record_download
+        record_download(request,report,pack.sha256)
     response = HttpResponse(data, content_type="application/zip")
     response["Content-Disposition"] = f'attachment; filename="audit-pack-{report.pk}.zip"'
     response["Content-Length"] = str(len(data))
@@ -480,6 +519,8 @@ def grants(request, rid):
         if type(uid) is not int or not models.Membership.objects.filter(workspace=report.workspace, user_id=uid,
                 active=True, user__is_active=True, user__accountprofile__email_verified=True).exists():
             raise Invalid("user_id must be an active verified workspace member.")
+        if report.snapshot.get('record_coverage',{}).get('operational_records') and not models.Membership.objects.filter(workspace=report.workspace,user_id=uid,role__in=REVIEW_ROLES).exists():
+            raise PermissionError('Privacy operational annexes require native reviewer access')
         expires = rules.instant(body.get("expires_at"))
         now = timezone.now()
         if not now < expires <= now+timedelta(days=30):

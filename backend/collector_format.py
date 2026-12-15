@@ -13,7 +13,9 @@ from .evidence import Invalid, LIMIT, string, iso_day
 VERSION="evidence-bundle/1"
 MAX_FILES=10
 MAX_MANIFEST=65536
-MEDIA={".pdf":"application/pdf",".txt":"text/plain",".csv":"text/csv",".json":"application/json"}
+MEDIA={".pdf":"application/pdf",".txt":"text/plain",".csv":"text/csv",".json":"application/json",
+    ".docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".xlsx":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ".png":"image/png", ".jpg":"image/jpeg", ".jpeg":"image/jpeg"}
 KINDS={"account_roster","access_review","configuration","audit_log","policy","other"}
 
 
@@ -95,7 +97,7 @@ def validate(manifest,case):
         if not isinstance(path,str): fail("bundle_manifest_invalid","Invalid archive member path")
         suffix=PurePosixPath(path).suffix
         if suffix not in MEDIA or path!="files/"+fid+suffix or item["media_type"]!=MEDIA[suffix]:
-            fail("bundle_manifest_invalid","Use files/<file_id>.pdf, .txt, .csv or .json and its matching media type")
+            fail("bundle_manifest_invalid","Use an accepted evidence extension and its matching media type")
         digest(item["sha256"])
         if type(item["size"]) is not int or not 1<=item["size"]<=LIMIT: fail("bundle_size_limit","Invalid declared file size")
         total+=item["size"]
@@ -139,7 +141,7 @@ def parse(data,case):
                 mode=stat.S_IFMT(entry.external_attr>>16)
                 if (entry.is_dir() or mode not in (0,stat.S_IFREG) or entry.flag_bits & 0x41
                     or entry.compress_type not in (zipfile.ZIP_STORED,zipfile.ZIP_DEFLATED)
-                    or not (entry.filename=="manifest.json" or re.fullmatch(r"files/[a-z][a-z0-9_-]{0,39}\.(?:pdf|txt|csv|json)",entry.filename))):
+                    or not (entry.filename=="manifest.json" or re.fullmatch(r"files/[a-z][a-z0-9_-]{0,39}\.(?:pdf|txt|csv|json|docx|xlsx|png|jpg|jpeg)",entry.filename))):
                     fail("bundle_archive_invalid","Unsafe, encrypted, nested or unsupported archive member")
             info=archive.getinfo("manifest.json")
             if info.file_size>MAX_MANIFEST or sum(e.file_size for e in entries)>LIMIT+MAX_MANIFEST:

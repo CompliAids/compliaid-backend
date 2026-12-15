@@ -1,10 +1,6 @@
 """Dependency probes, worker observations, durable alerts and operator incident APIs."""
 from datetime import timedelta
 import json
-import os
-from pathlib import Path
-import shutil
-import tempfile
 from uuid import UUID
 
 from django.conf import settings
@@ -31,14 +27,12 @@ def probe_database():
 
 def probe_storage():
     try:
-        root = journal.safe_root(settings.PRIVATE_DOCUMENT_ROOT)
-        root.mkdir(parents=True,exist_ok=True,mode=0o700)
-        with tempfile.NamedTemporaryFile(dir=root,prefix=".health-",suffix=".probe") as handle:
-            handle.write(b"storage-readiness-probe"); handle.flush(); os.fsync(handle.fileno())
-            handle.seek(0)
-            if handle.read() != b"storage-readiness-probe": raise OSError()
-        free = shutil.disk_usage(root).free
-        return dict(ok=free>=settings.MONITOR_MIN_FREE_BYTES,code="storage_available" if free>=settings.MONITOR_MIN_FREE_BYTES else "storage_low_space",free_bytes=free)
+        from .storage_backends import backend_for
+        identities = set(models.PrivateBlob.objects.exclude(state="purged").values_list("storage_backend", flat=True))
+        identities.add(settings.PRIVATE_STORAGE_DEFAULT)
+        results = [backend_for(identity).health() for identity in sorted(identities)]
+        failed = next((result for result in results if result.get("ok") is not True), None)
+        return failed or (results[0] if len(results) == 1 else dict(ok=True, code="storage_available"))
     except Exception: return dict(ok=False,code="storage_unavailable")
 
 

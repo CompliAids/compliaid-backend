@@ -1,5 +1,19 @@
 # Local regulatory library, evidence and assessments
 
+External reviewers: [standalone DPCO identities, invitation-only client connections and PDF-based portfolio](STANDALONE_DPCO_ACCOUNTS.md).
+
+Guided cycle preparation: [setup discovery, independently reviewed carry-forward and atomic bulk owner assignment](CYCLE_PREPARATION_API.md). API-only; guided setup frontend wiring remains pending.
+
+Additional evidence formats, 14 December 2026: [DOCX/XLSX extraction, PNG/JPEG and scanned-PDF local OCR](DOCUMENT_FORMATS_API.md). Reuses quarantine, processing jobs, stable citations and human review, with version-bound extraction metadata and bounded parsing. English OCR remains uncertain; formula workbooks require a verified values-only copy.
+
+Bulk evidence intake, 14 December 2026: [bounded manifests, per-file upload receipts, pre-check history and independent naming review](BULK_EVIDENCE_INTAKE_API.md). Reuses quarantine, queue/retries, collector provenance, evidence permissions, report snapshots, retention and recovery. API-only; additional formats/OCR and frontend wiring remain pending.
+
+Shared audit cycles, 14 December 2026: [cycle lifecycle, version-pinned links, collection filters and immutable report context](AUDIT_CYCLES_API.md). Reuses workspace roles, separate requirement decisions, evidence security gates, export/retention and recovery. API-only; guided setup, carry-forward proposals and bulk owner assignment remain pending.
+
+Audit signing milestone, 11 December 2026: [detached Ed25519 signatures and report-only external DPCO countersignatures](AUDIT_SIGNING_API.md). Signer-controlled private keys, MFA/re-authentication, independent report approval, exact archive/source integrity, proof exports, revocation and restore resets are implemented API-only. Accreditation/legal acceptance and the external frontend remain pending; existing approvals/checksums are not relabelled as signatures.
+
+Item 9 review handoff: [read-only source/control review-pack generator and professional acceptance checklist](../research/ITEM_9_REVIEW_PACK.md). Reuses the source index and deterministic rules, exports the substantive 34-page lawyer-review document for all 29 controls, 55 separate pending requirement records and source hashes/quality labels. This is a management command and local handoff artifact, with no new pages, automatic legal approvals or customer data export. Actual professional review remains pending.
+
 Final catalogue batch: [14 additional controls and 29 separate evidence requirements](CATALOGUE_COMPLETION_API.md). All 29 catalogue IDs now have bounded API support. Typed evidence contracts are discoverable through `GET /v1/library/controls`; source publication, independent catalogue review, task retests, human Met, private evidence and audit packs are reused. Documented OCR/transcription, actor and licensed-source branches remain held for professional review. Combined manual testing and provider selection remain deferred.
 
 C12/C27 continuity evidence: [customer recovery, backup usability and voluntary assurance APIs](C12_C27_CONTINUITY_API.md). Separate plan/exercise and backup/report decisions reuse reviewed source publication, private evidence, independent review, remediation, lifecycle and audit packs. Applicability remains pending legal review; ISO/AICPA pages are publisher context rather than licensed clause validation or attestation. Combined manual testing remains deferred.
@@ -33,7 +47,7 @@ For a fresh checkout, first run `py -3.12 -m venv .venv` and `.\.venv\Scripts\py
 
 Import is repeatable. It verifies the manifest hash, archives each distinct file once, preserves URL and retrieval metadata and records unavailable sources. PDF locators use the physical page number. Saved web pages have a web locator. The C08 rule also has paragraph locators on PDF page 34. Search covers historical material, issuer listings and unverified research copies. A search hit alone establishes neither legal effect nor applicability. On Windows, run **python manage.py library ocr** using the project environment to transcribe pages where native text extraction returned nothing. OCR rows carry the status **ocr_unreviewed**. Pages that still have no text remain available in the original file.
 
-Open [the development workspace](http://127.0.0.1:8765/) to browse source editions, search passages and see local assessments. The earlier shared test workspace is available in explicit development mode with COMPLIANCE_AUTH_REQUIRED=0.
+Use the session-authenticated [account/workspace APIs](AUTH_API.md) to access the library and assessments. Anonymous development reviewer access and legacy bearer grants have been removed; see [session-only security](SESSION_ONLY_SECURITY.md).
 
 The workspace opens a Django upload form. Enter the company, application, environment and assessment dates, choose a file, and click **Upload and extract facts**. The next page quotes the evidence behind each proposal. Correct the fact values if needed, check the proposals you want to include and confirm your review to run the assessment. Results show the confirmed evidence, missing records and exact indexed rule passage. Saved assessments reopen from the landing page. The regulatory library is available at **/library**.
 
@@ -74,7 +88,7 @@ The confirmed quarterly schedule produces an evidenced schedule and unknown oper
 
 ## API contract
 
-Authenticated clients select an active membership with **X-Workspace-ID**. The earlier local-development workspace is accessible when **COMPLIANCE_AUTH_REQUIRED=0**. The account and workspace flows are described in [AUTH_API.md](AUTH_API.md). All assessment paths below follow **/v1/assessments/{id}**.
+Authenticated clients select an active membership with **X-Workspace-ID**. Anonymous development access is removed; old workspace records are preserved without an unauthenticated fallback. The account and workspace flows are described in [AUTH_API.md](AUTH_API.md). All assessment paths below follow **/v1/assessments/{id}**.
 
 | Resource | Operations |
 |---|---|
@@ -167,7 +181,7 @@ The [compliance planning API](PLANNING_API.md) manages versioned company and lic
 
 ### Organisation profiles and licence verification
 
-Use **/v1/organisations** for company records. Authenticated clients select a workspace using **X-Workspace-ID**. Shared local development access requires **COMPLIANCE_AUTH_REQUIRED=0**. All write requests accept JSON. Profile and licence submissions are versioned independently.
+Use **/v1/organisations** for company records. Authenticated clients select a workspace using **X-Workspace-ID**. Development also requires account sessions, verified email and active membership. All write requests accept JSON. Profile and licence submissions are versioned independently.
 
 | Method and path | Purpose |
 |---|---|
@@ -202,11 +216,23 @@ Invoke-RestMethod "$url/submit" -Method Post -ContentType application/json -Body
 Invoke-RestMethod "$url/history"
 ~~~
 
-Licence creation accepts **issuer**, **licence_class**, **identifier**, **activities**, **valid_from** and optional **valid_until** in ISO date format. A replacement profile or licence requires all its details plus **base_revision**. It starts a new draft and leaves the earlier decision in history. Reviewing a stale or already reviewed version returns HTTP 409. Invalid details return HTTP 400. Workspace access follows the current development context or configured workspace grant.
+Licence creation accepts **issuer**, **licence_class**, **identifier**, **activities**, **valid_from** and optional **valid_until** in ISO date format. A replacement profile or licence requires all its details plus **base_revision**. It starts a new draft and leaves the earlier decision in history. Reviewing a stale or already reviewed version returns HTTP 409. Invalid details return HTTP 400. Workspace access requires an authenticated session and an active native membership or approved delegated access grant.
 
-A review body contains **revision**, **outcome**, **reason**, and **sources**. A verified decision requires at least one source containing **url** (HTTPS), **description** and **checked_on** (ISO date). The API records the human reviewer’s assertion about sources actually checked. It does not automatically contact a regulator or verify a website. The development reviewer can record a manual decision. A contributor grant can submit records, while a reviewer grant is required to verify them. Every licence response retains **applicability: confirm by licence** and **legal_review: pending**. These records do not automatically change earlier C08 assessments.
+A review body contains **revision**, **outcome**, **reason**, and **sources**. A verified decision requires at least one source containing **url** (HTTPS), **description** and **checked_on** (ISO date). The API records the human reviewer’s assertion about sources actually checked. It does not automatically contact a regulator or verify a website. A contributor member can submit records, while an authorised reviewer member is required to verify them. Every licence response retains **applicability: confirm by licence** and **legal_review: pending**. These records do not automatically change earlier C08 assessments.
 
 Run the organisation API tests independently with **.\.venv\Scripts\python.exe manage.py test tests.test_organisations**.
 
 Run **.\.venv\Scripts\python.exe manage.py test**. The suite starts an actual loopback HTTP server with a temporary database and exercises the six development packets, document formats, typed import, fact revisions, cross-workspace denial, historical downloads, independent sign-off and repeatable runs. The held-out packets are reserved. The tests supply reviewer transcriptions of fictional exhibit rows. They evaluate deterministic decisions, not automated interpretation of free-form prose.
 
+# Customer-requested operational workflows
+
+New API-only [historical evidence search, privacy operations and regulatory watches](CUSTOMER_OPERATIONS_API.md) extend the existing evidence, review, reminder and export workflows. See the coverage matrix and deployment limits before using these with real records.
+
+
+# External auditor workflows
+
+[Document-by-document review, quarantined DPCO returns and customer-triaged advisory tasks](AUDITOR_WORKFLOWS_API.md) extend the existing signed handoff without changing old grants or the original signed ZIP. Review the access, retention and restore rules before using real dossiers.
+
+# Content review and audit delivery
+
+[Bounded content-risk checks, reviewed redacted derivatives, email-first DPCO invitations, client portfolios and readable audit outputs](RISK_EMAIL_READABLE_API.md) reuse the existing security and evidence workflows. Detector coverage and legal/professional wording limits remain explicit.
