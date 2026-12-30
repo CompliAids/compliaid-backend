@@ -45,5 +45,6 @@ The complete automated suite can be run with `python manage.py test tests --noin
 - [Source register](research/01-source-register.md)
 - [Substantive lawyer/DPCO review document and review-pack preparation](research/ITEM_9_REVIEW_PACK.md)
 - [Security configuration](backend/SECURITY_API.md)
+- [Security posture integration and sandbox snapshot](backend/SECURITY_POSTURE_API.md)
 
 Provider selection/actual collectors, further AI quality work, combined manual testing, regulatory/professional acceptance and deployed release acceptance remain open. Historical research and legacy local-workspace instructions do not override the API-first direction or current security controls.

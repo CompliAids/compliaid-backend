@@ -22,6 +22,7 @@ from . import control_lifecycle
 from . import document_templates, document_inputs, drafting
 from . import analyst
 from . import collectors
+from . import security_posture_api
 from . import record_coverage
 from . import operational_records, evidence_catalogue, regulatory_monitor
 from . import signatures
@@ -53,6 +54,9 @@ library_urls = [
     path("passages/<str:sha>/<str:locator>", views.passage, name="passage"),
 ]
 case_urls = [
+    path("security-posture/schema", security_posture_api.schema),
+    path("security-posture/preview", security_posture_api.preview),
+    path("security-posture/bundle", security_posture_api.bundle),
     path("evidence/<str:eid>/content-risk", content_risk.evidence),
     path("collector-bundles/schema",collectors.schema),
     path("collector-bundles/preview",collectors.preview),
