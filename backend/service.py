@@ -131,7 +131,7 @@ def versions(db, cid):
         row["storage_state"] = private_storage.metadata(stored[row["id"]].blob)["state"]
         if row["status"] in ("purging", "purged"):
             row["storage_state"] = row["status"]
-        if row["storage_state"] == "clean" and not private_storage.released(stored[row["id"]]):
+        if row["storage_state"] in ("available","clean") and not private_storage.released(stored[row["id"]]):
             row["storage_state"] = "integrity_error"
     return result
 
@@ -149,18 +149,18 @@ def upload(db, user, case, name, data):
     blob = private_storage.store(user["workspace"], data, user["actor"])
     eid, seq = uuid4().hex, prev["seq"]+1 if prev else 1
     version = models.Evidence.objects.create(id=eid, case_id=case["id"], filename=name, seq=seq, digest=sha,
-        original=b"", blob=blob, status="quarantined", actor=user["actor"])
+        original=b"", blob=blob, status="queued", actor=user["actor"])
     issue_text = None
     try:
-        private_storage.ensure_clean(version, user["actor"])
+        private_storage.ensure_available(version, user["actor"])
         status, rows = extract(name,data,case)
     except Conflict as exc:
-        status, rows, issue_text = "quarantined", [], str(exc)
+        status, rows, issue_text = "held", [], str(exc)
     except Invalid as exc:
         status, rows, issue_text = "rejected", [], str(exc)
     except ExtractionUnavailable as exc:
         version.refresh_from_db()
-        status, rows, issue_text = ("quarantined" if version.blob.state != "clean" else "processing_failed"), [], str(exc)
+        status, rows, issue_text = ("held" if version.blob.state not in ("available","clean") else "processing_failed"), [], str(exc)
     version.status, version.issue = status, issue_text
     version.save(update_fields=["status", "issue"])
     db.executemany("INSERT INTO exhibit(version,locator,body) VALUES(?,?,?)", [(eid,loc,body) for loc,body in rows])
@@ -205,7 +205,7 @@ def _candidates(db, case):
     for item in versions(db,case["id"]):
         if item["status"] == "rejected":
             continue
-        if item["status"] not in PROCESSED or item["storage_state"] != "clean":
+        if item["status"] not in PROCESSED or item["storage_state"] not in ("available","clean"):
             issues.append({"version":item["id"], "issue":"Document processing is incomplete; inspect its processing job."})
             continue
         for loc,body in db.execute("SELECT locator,body FROM exhibit WHERE version=?",(item["id"],)):
@@ -286,7 +286,7 @@ def _confirm(db, user, case, body):
     current_ids = [v["id"] for v in current]
     if body.get("versions") != current_ids:
         raise Conflict("Refresh evidence versions before confirming")
-    if not current or any(v["status"] not in PROCESSED or v["storage_state"] != "clean" for v in current):
+    if not current or any(v["status"] not in PROCESSED or v["storage_state"] not in ("available","clean") for v in current):
         raise Conflict("Resolve incomplete, rejected or missing evidence before confirming")
     previous = latest_confirmation(db,case["id"])
     if body.get("base_revision") != (previous["rev"] if previous else 0):
@@ -344,7 +344,7 @@ def assess(db,user,case):
     from . import shared_evidence
     conf = latest_confirmation(db,case["id"])
     evidence = versions(db,case["id"])
-    if not conf or any(v["status"] not in PROCESSED or v["storage_state"] != "clean" for v in evidence) or json.loads(conf["versions"]) != [v["id"] for v in evidence]:
+    if not conf or any(v["status"] not in PROCESSED or v["storage_state"] not in ("available","clean") for v in evidence) or json.loads(conf["versions"]) != [v["id"] for v in evidence]:
         raise Conflict("Confirm facts against the current evidence before running")
     if not shared_evidence.confirmation_current(conf,case["id"]): raise Conflict("Evidence links changed; confirm facts again")
     shared_evidence.fresh(case["id"],[v["id"] for v in evidence])
@@ -412,8 +412,8 @@ def review(db,user,case,rid,body):
             if not conf or conf["rev"]!=result["fact_revision"] or not shared_evidence.confirmation_current(conf,case["id"]):
                 raise Conflict("Confirm and assess the current evidence before accepting the reviewed decisions")
             current=versions(db,case["id"])
-            if json.loads(conf["versions"])!=[v["id"] for v in current] or any(v["status"] not in PROCESSED or v["storage_state"]!="clean" for v in current):
-                raise Conflict("Evidence changed or is no longer clean; reassess before accepting the reviewed decisions")
+            if json.loads(conf["versions"])!=[v["id"] for v in current] or any(v["status"] not in PROCESSED or v["storage_state"] not in ("available","clean") for v in current):
+                raise Conflict("Evidence changed or is no longer available; reassess before accepting the reviewed decisions")
             shared_evidence.fresh(case["id"],[v["id"] for v in result["evidence"]])
         reason="[Human catalogue scope, authority and selected requirement reviewed] "+reason if case["control"] in CATALOGUE_REQUIREMENTS else "[Human continuity scope, objectives and assurance reviewed] "+reason if case["control"] in ("C12","C27") else "[Human security scope and measure/risk decisions reviewed] "+reason if case["control"] in ("C10","C26") else "[Human notification triggers and deadlines reviewed] "+reason if case["control"]=="C11" else "[Human processor scope and selected contract/review evidence acknowledged] "+reason if case["control"]=="C04" else "[Human trigger review acknowledged"+("; human risk review acknowledged" if case["requirement_key"]=="dpia_risk" else "")+"] "+reason
     db.execute("INSERT INTO decision(run_id,outcome,reason,actor) VALUES(?,?,?,?)",

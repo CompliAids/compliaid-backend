@@ -1,0 +1,21 @@
+services:
+  lfm3:
+    profiles: [lfm3]
+    image: ${LFM3_IMAGE:-compliaid-lfm3:local}
+    pull_policy: never
+    network_mode: "service:backend"
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      LFM3_RUNTIME: /runtime
+      LFM3_SECRET: ${LFM3_SECRET}
+      LFM3_ENABLE_INFERENCE: ${LFM3_ENABLE_INFERENCE:-0}
+      HF_HOME: /tmp/huggingface
+    volumes:
+      - type: bind
+        source: ${LFM3_RUNTIME}
+        target: /runtime
+        read_only: true
+      - ./scripts/lfm3_service.py:/app/lfm3_service.py:ro
+    command: ["python", "-B", "-I", "/app/lfm3_service.py"]

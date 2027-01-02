@@ -1,0 +1,96 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "CompliAid operator collector identity. No customer resource read permissions are granted by this bootstrap.",
+  "Parameters": {
+    "CollectorRoleName": {
+      "Type": "String",
+      "Default": "CompliAidCollector",
+      "AllowedPattern": "[A-Za-z0-9+=,.@_-]{1,64}"
+    },
+    "OperatorPrincipalArn": {
+      "Type": "String",
+      "Description": "Exact existing IAM user/role allowed to assume the collector role; not an STS session ARN or account root.",
+      "AllowedPattern": "arn:aws:iam::[0-9]{12}:(role|user)/[A-Za-z0-9+=,.@_/-]{1,128}"
+    },
+    "CustomerRoleArn": {
+      "Type": "String",
+      "Default": "",
+      "Description": "Optional exact customer evidence-role ARN, entered after customer role deployment. No wildcard is accepted.",
+      "AllowedPattern": "^$|^arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]{1,128}$"
+    }
+  },
+  "Conditions": {
+    "HasCustomerRole": {
+      "Fn::Not": [
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "CustomerRoleArn"
+            },
+            ""
+          ]
+        }
+      ]
+    }
+  },
+  "Resources": {
+    "CollectorRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "RoleName": {
+          "Ref": "CollectorRoleName"
+        },
+        "MaxSessionDuration": 3600,
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Ref": "OperatorPrincipalArn"
+                }
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        }
+      }
+    },
+    "CustomerRoleAccess": {
+      "Type": "AWS::IAM::Policy",
+      "Condition": "HasCustomerRole",
+      "Properties": {
+        "PolicyName": "AssumeApprovedCustomerEvidenceRole",
+        "Roles": [
+          {
+            "Ref": "CollectorRole"
+          }
+        ],
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "sts:AssumeRole",
+              "Resource": {
+                "Ref": "CustomerRoleArn"
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "Outputs": {
+    "CollectorRoleArn": {
+      "Value": {
+        "Fn::GetAtt": [
+          "CollectorRole",
+          "Arn"
+        ]
+      },
+      "Description": "Set COMPLIAID_AWS_PRINCIPAL_ARN to this exact value for both the API and worker."
+    }
+  }
+}

@@ -189,8 +189,11 @@ def dispatch(limit=100,workspace=None):
                 try:
                     from .engagement_context import invitation_url
                     origin=invitation_url(row.pk).split('/dpco?',1)[0]
+                    from .dpco_setup import issue
+                    setup_code=issue(row)
                     count=send_mail('CompliAid: customer-approved DPCO invitation',
                         'A customer invited this email address to review a signed audit dossier. Create an account or sign in, verify this email address, enable MFA and accept the exact scope.\n'
+                        +'Account setup code: '+setup_code+'\nUse this code and your work email at '+origin+'/dpco to set your password. Existing users should sign in with their existing password.\n'
                         +'Open: '+origin+'/dpco?email_invitation='+str(row.pk)+'\nExpires: '+row.expires_at.isoformat()+'\nThis navigation link grants no access and is not an approval or regulator certificate.',settings.DEFAULT_FROM_EMAIL,[row.email],fail_silently=False)
                     if count!=1: raise RuntimeError()
                 except Exception:

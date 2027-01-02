@@ -13,13 +13,12 @@ from django.utils import timezone
 from . import lifecycle, models, private_storage, reporting, rules, service, workspaces
 from . import incident_controls
 from . import delegation
-from .scanning import ScanUnavailable
 from .db import queries
 from .evidence import ExtractionUnavailable, Invalid, LIMIT, EXTENSIONS, extract, string, store_extraction
 from .views import api, document
 
-KINDS = {"extract_evidence", "scan_evidence", "assessment", "audit_pack", "purge_content", "workspace_export", "ai_analyst", "collector_intake"}
-KINDS.add("auditor_deliverable")
+KINDS = {"extract_evidence", "assessment", "audit_pack", "purge_content", "workspace_export", "ai_analyst", "collector_intake"}
+KINDS.update({"auditor_deliverable","provider_collection","external_posture"})
 STATES = {"queued", "running", "retry_wait", "succeeded", "failed", "cancelled"}
 ACTIVE = {"queued", "running", "retry_wait"}
 
@@ -183,7 +182,7 @@ def assessment_inputs(case, revision, version_ids):
     conf = service.latest_confirmation(queries, case["id"])
     if (not conf or conf["rev"] != revision or json.loads(conf["versions"]) != version_ids
             or [v["id"] for v in current] != version_ids or not current
-            or any(v["status"] not in service.PROCESSED or v["storage_state"] != "clean" for v in current)):
+            or any(v["status"] not in service.PROCESSED or v["storage_state"] not in ("available","clean") for v in current)):
         raise service.Conflict("Confirm the exact current evidence and fact revision before queuing or running.")
     if not shared_evidence.confirmation_current(conf,case["id"]): raise service.Conflict("Evidence links changed; confirm again")
     shared_evidence.fresh(case["id"],version_ids)
@@ -352,10 +351,6 @@ def claim(worker_id, workspace=None, lease_seconds=120):
     job = ready.order_by("available_at", "created_at", "pk").first()
     if not job:
         return None
-    # Uploads and collector members scan before extraction; keep the lease longer
-    # than the configured scanner deadline plus parsing/publication overhead.
-    if job.kind in ("extract_evidence","scan_evidence","collector_intake","auditor_deliverable"):
-        lease_seconds=max(lease_seconds,settings.DOCUMENT_SCAN_TIMEOUT+90)
     job.status, job.attempts = "running", job.attempts+1
     job.lease_token, job.lease_until = uuid4(), timezone.now()+timedelta(seconds=lease_seconds)
     job.save()
@@ -394,6 +389,12 @@ def prepare(job):
     if job.kind == "auditor_deliverable":
         from . import auditor
         return auditor.prepare_job(job,user["actor"])
+    if job.kind == "provider_collection":
+        from . import integrations
+        return integrations.prepare(job)
+    if job.kind == "external_posture":
+        from . import posture_jobs
+        return posture_jobs.prepare(job)
     if job.kind == "collector_intake":
         from . import collectors
         return collectors.prepare(job)
@@ -407,14 +408,12 @@ def prepare(job):
         from . import retention
         # This handler commits durable deletion intent before irreversible filesystem work.
         return retention.execute(job)
-    if job.kind in ("extract_evidence", "scan_evidence"):
+    if job.kind == "extract_evidence":
         version = evidence_for(job)
         try:
-            private_storage.ensure_clean(version, user["actor"])
+            private_storage.ensure_available(version, user["actor"])
         except service.Conflict as exc:
-            raise JobFailure("quarantine_blocked") from exc
-        if job.kind == "scan_evidence":
-            return None
+            raise JobFailure("document_unavailable") from exc
         if version.status in service.PROCESSED:
             return None
         case = service.get_case(queries, user, job.payload["case_id"])
@@ -454,16 +453,22 @@ def complete_in_context(job,token,prepared):
     if job.kind == "auditor_deliverable":
         from . import auditor
         row=auditor.job_record(job)
-        if row.blob.state!="clean" or prepared is None: raise JobFailure("quarantine_blocked")
+        if row.blob.state not in ("available","clean") or prepared is None: raise JobFailure("document_unavailable")
         row.processing=prepared;row.save(update_fields=["processing"])
         result=dict(deliverable_id=str(row.pk),requires_customer_review=True)
+    elif job.kind == "provider_collection":
+        from . import integrations
+        result = integrations.publish(job,prepared,user)
+    elif job.kind == "external_posture":
+        from . import posture_jobs
+        result = posture_jobs.publish(job,prepared)
     elif job.kind == "collector_intake":
         from . import collectors
         result = collectors.publish(job,prepared)
     elif job.kind == "extract_evidence":
         version = evidence_for(job)
         if not private_storage.released(version):
-            raise JobFailure("quarantine_blocked")
+            raise JobFailure("document_unavailable")
         if version.status not in service.PROCESSED:
             if prepared is None:
                 raise JobFailure("missing_prepared_result", retryable=True)
@@ -476,11 +481,6 @@ def complete_in_context(job,token,prepared):
         result = dict(evidence_id=version.pk, status=version.status, seq=version.seq,
             rows=models.Exhibit.objects.filter(version_id=version.pk).count(), requires_fact_review=True,
             evidence_url=f"/v1/assessments/{version.case_id}/evidence/{version.pk}")
-    elif job.kind == "scan_evidence":
-        version = evidence_for(job)
-        if not private_storage.released(version) or version.blob.scan_revision != job.payload["scan_revision"]:
-            raise JobFailure("quarantine_blocked")
-        result = dict(evidence_id=version.pk, storage=private_storage.metadata(version.blob))
     elif job.kind == "assessment":
         payload = job.payload
         case = service.get_case(queries, user, payload["case_id"])
@@ -548,8 +548,11 @@ def fail(jid, token, code, retryable, issue=None, auto_retry=True):
     job.attempt_history.filter(lease_token=token).update(outcome=job.status, error_code=code, finished_at=now)
     if job.evidence_id:
         status = ("queued" if job.status == "retry_wait" else "rejected" if code == "invalid_document"
-                  else "quarantined" if code in ("quarantine_blocked", "scanner_unavailable") else "processing_failed")
+                  else "held" if code == "document_unavailable" else "processing_failed")
         models.Evidence.objects.filter(pk=job.evidence_id).exclude(status__in=service.PROCESSED | {"purging", "purged"}).update(status=status, issue=issue or code)
+    if job.kind == "provider_collection" and job.status == "failed":
+        from . import integrations
+        integrations.failed(job,code)
     audit(job, job.status)
     return True
 
@@ -576,8 +579,6 @@ def perform_claimed(job):
     except JobFailure as exc:
         code, retryable, issue = exc.code, exc.retryable, None
         auto_retry = exc.auto_retry
-    except ScanUnavailable:
-        code, retryable, issue = "scanner_unavailable", True, None
     except ExtractionUnavailable:
         code, retryable, issue = "extractor_unavailable", True, None
     except Invalid as exc:

@@ -65,8 +65,6 @@ def shutdown(workspace):
         lease_token=None, lease_until=None, finished_at=now, updated_at=now))
     # A purge may have committed deletion intent before shutdown. Keep manual recovery possible.
     models.BackgroundJob.objects.filter(pk__in=purge_ids).update(retryable=True)
-    counts["scans_fenced"] = models.PrivateBlob.objects.filter(workspace=str(workspace.pk), state="scanning").update(
-        state="quarantined", scan_token=None, scan_revision=F("scan_revision")+1)
     counts["emails_cancelled"] = models.NotificationEmail.objects.filter(notification__workspace=workspace,
         status__in=("pending", "failed")).update(status="cancelled", last_error="workspace_shutdown", updated_at=now)
     counts["invitations_revoked"] = models.WorkspaceInvitation.objects.filter(workspace=workspace,
@@ -143,6 +141,14 @@ def scoped_rows(wid, cutoff, security_cutoff, delegated_cutoff):
     released = [v.pk for v in evidence.select_related("blob", "case").defer("original") if private_storage.released(v)]
     return {
         "workspace": m.Workspace.objects.filter(pk=wid),
+        "posture_assets": m.PostureAsset.objects.filter(workspace_id=wid),
+        "regulatory_impact_reviews":m.RegulatoryImpactReview.objects.filter(watch__workspace_id=wid),
+        "company_workflow_setup":m.CompanyWorkflowSetup.objects.filter(workspace_id=wid),
+        "business_risk_records":m.BusinessRiskRecord.objects.filter(workspace_id=wid),
+        "workflow_action_tasks":m.WorkflowActionTask.objects.filter(workspace_id=wid),
+        "provider_connections":m.ProviderConnection.objects.filter(workspace_id=wid),
+        "provider_collection_runs":m.ProviderCollectionRun.objects.filter(connection__workspace_id=wid),
+        "external_posture_runs":m.ExternalPostureRun.objects.filter(asset__workspace_id=wid),
         "cycle_preparations":m.CyclePreparation.objects.filter(workspace_id=wid),
         "cycle_preparation_events":m.CyclePreparationEvent.objects.filter(preparation__workspace_id=wid),
         "audit_cycles": m.AuditCycle.objects.filter(workspace_id=wid),
@@ -227,7 +233,7 @@ def scoped_rows(wid, cutoff, security_cutoff, delegated_cutoff):
         "notifications": m.Notification.objects.filter(workspace_id=wid),
         "notification_deliveries": m.NotificationEmail.objects.filter(notification__workspace_id=wid),
         "jobs": ordinary_jobs, "job_attempts": m.JobAttempt.objects.filter(job__in=ordinary_jobs),
-        "private_blob_metadata": blobs, "scanner_verdicts": m.BlobScan.objects.filter(blob__in=blobs),
+        "private_blob_metadata": blobs, "historical_document_checks": m.BlobScan.objects.filter(blob__in=blobs),
         "retention_policies": m.RetentionPolicyRevision.objects.filter(workspace_id=wid),
         "legal_holds": m.LegalHold.objects.filter(workspace_id=wid),
         "hold_releases": m.HoldRelease.objects.filter(hold__workspace_id=wid),
@@ -249,6 +255,7 @@ def collect(wid, cutoff, captured_at, security_cutoff=0, delegated_cutoff=0):
     for name, qs in scoped_rows(wid, cutoff, security_cutoff, delegated_cutoff).items():
         # Evidence.digest is its content hash; invitation.digest is a credential verifier.
         fields = [f.attname for f in qs.model._meta.concrete_fields if f.get_internal_type() != "BinaryField"
+            and not (qs.model is models.PostureAsset and f.name == "challenge")
             and f.name not in forbidden - ({"digest"} if qs.model is models.Evidence else set())]
         data = []
         for record in qs.order_by("pk").values(*fields).iterator(chunk_size=1):

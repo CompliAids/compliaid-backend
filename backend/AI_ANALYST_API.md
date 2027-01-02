@@ -1,5 +1,28 @@
 # Local AI analyst API — first milestone
 
+## Connected local stack — 31 December 2026
+
+The connected frontend now exposes **Controls → Assessments → Open assessment →
+AI analyst**. It previews scoped retrieval, queues generation with the current
+support hash, polls jobs, shows citations/abstentions or explicit failures, and
+offers independent per-claim review with exact output/support hashes. Changing
+the question or mode invalidates the generation preview. There is no automatic
+fact confirmation or compliance decision.
+
+`GET /v1/assessments/{id}/analyst/status` reports disabled, unsupported scope,
+unavailable, or ready without exposing runtime credentials. Experimental LFM3
+generation remains limited to C08 assessments in the `test` environment.
+
+The pinned local LFM3 package loaded, but the real CPU inference acceptance
+attempts did not complete within 120/300-second budgets. Inference is currently
+off in the ignored local configuration; the authenticated bridge, retrieval,
+backend/frontend connection and explicit unavailable state remain operational.
+The model has not passed quality or successful-answer acceptance. Existing
+Ollama support is preserved and was not substituted for LFM3.
+
+See `D:\cyber\AI_STACK_INTEGRATION.md` for current results and relaunch details.
+The older Ollama milestones below remain historical records.
+
 This milestone adds a local Ollama adapter, bounded retrieval, queued generation and independent claim review. It reuses Django authentication, MFA, workspace permissions, source publications, evidence storage and the existing database queue. It adds no pages. Combined manual testing remains deferred.
 
 The configured default is **`qwen3:1.7b`**, using the Ollama Q4_K_M build (listed at about 1.4 GB download). That is a model-file size, not total RAM usage. The [first real laptop benchmark](../research/evaluation/LOCAL_ANALYST_BENCHMARK_2026-12-05.md) is now complete: the existing Ollama installation was reused, the missing model was downloaded to D:, and sampled peak Ollama working set was about 1.91 GiB. The full six-case workflow produced one valid abstention, four rejected replies and one timeout; citation/retrieval work remains before quality acceptance. Ordinary provider unit tests still use controlled responses and are distinct from that real benchmark.
@@ -150,3 +173,36 @@ Remove-Item Env:RUN_LOCAL_ANALYST_BENCHMARK
 ```
 
 The ordinary test suite skips that benchmark. Its driver completing does not establish answer quality or human approval. Working-set sums can double-count shared pages; private commit includes pageable memory; system available RAM also changes with other applications.
+
+## Experimental LFM3 CPU provider
+
+Select `ANALYST_PROVIDER=ollama|lfm3|disabled`. The default remains Ollama with the existing enable switch. LFM3 accepts only C08 test-environment analyst bundles. Django builds the evidence bundle, resolves source references, fences changes to permissions and support, and publishes a draft for independent review. No retrieval corpus is mounted. The bridge holds one CPU model, verifies the pinned profile and source before import and uses the native artifact verification at load. Start it with Ctrl+C available for shutdown.
+
+### Windows preparation and model-free startup
+
+Run in one PowerShell window so the child processes inherit the same random credential. Health-only mode requires just Python. These commands create a separate environment and launch the bridge, API and queue worker for local testing.
+
+```powershell
+Set-Location D:\cyber
+.\.venv\Scripts\python.exe -m venv .venv-lfm3
+$env:LFM3_RUNTIME = 'D:\CompliAid_AI_Runtime'
+$env:LFM3_SECRET = & .\.venv-lfm3\Scripts\python.exe -c 'import secrets; print(secrets.token_urlsafe(48))'
+$env:ANALYST_PROVIDER = 'lfm3'
+$env:ANALYST_ENABLED = '1'
+$env:ANALYST_TIMEOUT_SECONDS = '150'
+$env:LFM3_ENABLE_INFERENCE = '0'
+$bridge = Start-Process .\.venv-lfm3\Scripts\python.exe -ArgumentList '-B','-I','scripts/lfm3_service.py' -PassThru -WindowStyle Hidden
+Invoke-RestMethod http://127.0.0.1:18765/health -Headers @{Authorization="Bearer $env:LFM3_SECRET"}
+$api = Start-Process .\.venv\Scripts\python.exe -ArgumentList 'manage.py','runserver','127.0.0.1:8765','--noreload' -PassThru -WindowStyle Hidden
+.\.venv\Scripts\python.exe manage.py process_jobs --watch --lease-seconds 300
+```
+
+For foreground bridge operation use `.\start-lfm3-runtime.ps1`. Health returns 200 with a valid credential. Readiness returns 503 until a model is loaded. Only during subsequent Windows model validation, after installing verified CPU wheels into the isolated environment, set `LFM3_ENABLE_INFERENCE=1` and restart the bridge. Optional settings are `LFM3_MODEL`, `LFM3_ADAPTER`, `LFM3_PORT`, `LFM3_THREADS` (1–4), `LFM3_DEADLINE` (1–300 seconds), `LFM3_CONTEXT` (up to 1024) and `LFM3_OUTPUT` (up to 320). Lower token budgets reject requests whose native maximum exceeds the configured budget. Native memory guards require 6 GiB available at load and 1.25 GiB during generation. The deadline is checked between tokens.
+
+The export's windows_requirements_candidate.txt lists torch 2.14.1, transformers 5.24.1, peft 0.22.0, accelerate 1.16.0, safetensors 0.8.0 and psutil 5.9.5. This is a candidate list. To check resolution without installing packages or using a network package index, place trusted Windows CPython 3.12 CPU wheels and all transitive wheels in a local wheelhouse and run:
+
+```powershell
+.\.venv-lfm3\Scripts\python.exe -m pip install --dry-run --no-index --only-binary=:all: --find-links D:\CompliAid_CPU_Wheels -r "$env:LFM3_RUNTIME\compliaid_ai\windows_requirements_candidate.txt"
+```
+
+For future Linux development, compose.lfm3.yaml is an optional overlay. Supply a local validated CPU image and a base Compose service named backend. The worker must share that service's network namespace to use the same loopback socket. Pass the credential and provider settings to the backend and worker. The overlay mounts the external package read-only, publishes no ports, and disables image pulls. Container execution and model quality are unverified.

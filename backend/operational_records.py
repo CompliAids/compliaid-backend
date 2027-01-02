@@ -191,8 +191,12 @@ def schema(request):
 def collection(request):
     member(request,write=request.method=='POST')
     if request.method=='GET':
-        limit,offset=pagination(request,{'kind','status','subject_reference'})
+        limit,offset=pagination(request,{'kind','status','subject_reference','audit_year'})
         qs=query(request)
+        from .audit_cycles import audit_year_period
+        period = audit_year_period(request)
+        if period:
+            qs = qs.filter(due_date__gte=period[0], due_date__lte=period[1])
         for key,allowed in (('kind',KINDS),('status',{'open','in_progress','awaiting_review','closed'})):
             if key in request.GET:
                 if request.GET[key] not in allowed: raise Invalid('Invalid '+key)

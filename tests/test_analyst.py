@@ -29,6 +29,41 @@ class AnalystTests(fixtures.SharedComplianceTests):
         self.path=f"/assessments/{self.a}/analyst"
         self.identity=patch.object(provider,"identity",return_value=IDENTITY); self.identity.start(); self.addCleanup(self.identity.stop)
 
+    def test_runtime_status_disabled_and_ready_keep_existing_access_controls(self):
+        with override_settings(ANALYST_ENABLED=False):
+            value=self.call(self.path+"/status")
+            self.assertEqual(value["status"],"disabled")
+            self.assertFalse(value["available"])
+        with override_settings(ANALYST_ENABLED=True,ANALYST_PROVIDER="ollama"):
+            value=self.call(self.path+"/status")
+            self.assertEqual(value["status"],"ready")
+            self.assertEqual(value["model_digest"],IDENTITY["digest"])
+            self.call(self.path+"/status",actor="viewer",status=403)
+            self.call(self.path+"/status",actor="outsider",wid=self.foreign.pk,status=404)
+
+    def test_runtime_status_reports_offline_without_fabricated_results(self):
+        with override_settings(ANALYST_ENABLED=True,ANALYST_PROVIDER="ollama"), patch.object(provider,"identity",side_effect=provider.Unavailable("offline")):
+            value=self.call(self.path+"/status")
+        self.assertEqual(value["status"],"unavailable")
+        self.assertFalse(value["available"])
+        self.assertNotIn("output",value)
+
+    def test_lfm3_runtime_status_preserves_c08_test_scope(self):
+        with override_settings(ANALYST_ENABLED=True,ANALYST_PROVIDER="lfm3"):
+            self.assertEqual(self.call(self.path+"/status")["status"],"unsupported_scope")
+            case=self.case("C08",environment="test")
+            self.assertTrue(self.call(f"/assessments/{case}/analyst/status")["available"])
+
+    def test_model_deadline_requires_explicit_retry_and_publishes_no_answer(self):
+        response=self.enqueue()
+        with patch.object(provider,"generate",side_effect=provider.GenerationTimeout("deadline")):
+            self.assertEqual(jobs.perform_one("deadline-test",str(self.workspace.pk),lease_seconds=600),"failed")
+        value=self.call("/jobs/"+response["id"])
+        self.assertEqual(value["error_code"],"model_timeout")
+        self.assertTrue(value["retryable"])
+        self.assertEqual(value["attempts"],1)
+        self.assertFalse(models.AnalystArtifact.objects.filter(run__job_id=response["id"],kind="output").exists())
+
     def preview(self,**changes):
         return self.call(self.path+"/retrieval",{"mode":"facts","question":"What is the documented review schedule?",**changes},"POST")
 

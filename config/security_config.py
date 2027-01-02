@@ -40,13 +40,3 @@ def bounded_integer(name, raw, maximum):
     except (ValueError, TypeError):
         raise RuntimeError(f'{name} must be an integer from 1 to {maximum}.') from None
     return value
-
-
-def clamd_endpoint(host, path):
-    host='127.0.0.1' if host=='localhost' else host
-    try:
-        if not ip_address(host).is_loopback: raise ValueError()
-        if path and (not Path(path).is_absolute() or '\x00' in path): raise ValueError()
-    except ValueError:
-        raise RuntimeError('Clamd requires a loopback IP or an absolute local socket path.') from None
-    return host,path

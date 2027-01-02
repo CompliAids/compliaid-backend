@@ -8,7 +8,7 @@ from uuid import UUID, uuid4
 from django.core.management.base import BaseCommand, CommandError
 from django.db import OperationalError
 from backend.jobs import perform_one
-from backend import monitoring
+from backend import monitoring, integrations, posture_jobs
 
 
 class Command(BaseCommand):
@@ -33,7 +33,12 @@ class Command(BaseCommand):
         worker = "worker-"+uuid4().hex
         try:
             monitoring.worker_start(worker,options["workspace"],"watch" if options["watch"] else "once")
+            scheduled_at=0
             while True:
+                if time.monotonic()-scheduled_at>=30:
+                    integrations.schedule_due(workspace=options["workspace"])
+                    posture_jobs.schedule_due(workspace=options["workspace"])
+                    scheduled_at=time.monotonic()
                 counts = Counter()
                 for _ in range(options["limit"]):
                     try:

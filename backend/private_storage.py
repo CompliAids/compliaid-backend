@@ -2,17 +2,14 @@
 import hashlib
 from contextlib import contextmanager
 from contextvars import ContextVar
-from datetime import timedelta
 from uuid import uuid4
 
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
-from django.utils.module_loading import import_string
 
 from . import models
 from .storage_backends import backend_for
-from .scanning import ScanUnavailable
 
 PENDING_WRITES=ContextVar("private_blob_write_batch",default=None)
 
@@ -62,7 +59,7 @@ def store(workspace, data, actor, purpose="evidence"):
     wid = str(workspace)
     blob = models.PrivateBlob(id=uuid4(), workspace=wid, sha256=digest(data), size=len(data),
         storage_backend=settings.PRIVATE_STORAGE_DEFAULT,
-        purpose=purpose, state="generated" if purpose in ("audit_pack", "workspace_export", "analyst_artifact") else "quarantined", created_by=actor)
+        purpose=purpose, state="generated" if purpose in ("audit_pack", "workspace_export", "analyst_artifact") else "available", created_by=actor)
     blob.object_key = "objects/"+digest(wid.encode())+"/"+blob.pk.hex
     backend = adapter(blob)
     try:
@@ -93,8 +90,8 @@ def read(blob, workspace, allow_quarantine=False):
         raise Gone("Document content was purged under a retention request.")
     if blob.state == "purging":
         raise Conflict("Document content is being purged.")
-    if not allow_quarantine and blob.state not in ("clean", "generated"):
-        raise Conflict("Document is quarantined; a clean scanner result is required.")
+    if not allow_quarantine and blob.state not in ("available", "clean", "generated"):
+        raise Conflict("Document is unavailable or on hold.")
     return verified_bytes(blob, workspace)
 
 
@@ -130,11 +127,9 @@ def remove(blob, workspace, before_delete=None):
 
 
 def metadata(blob):
-    if not blob:
-        return dict(state="legacy_unscanned", scan_required=True)
-    return dict(id=str(blob.pk), state=blob.state, sha256=blob.sha256, size=blob.size,
-        scan_revision=blob.scan_revision, scanned_at=blob.scanned_at, scanner=blob.scanner or None,
-        scan_required=blob.state not in ("clean", "generated", "purging", "purged"), purged_at=blob.purged_at)
+    if not blob: return dict(state="legacy_storage", migration_required=True)
+    return dict(id=str(blob.pk),state=blob.state,sha256=blob.sha256,size=blob.size,
+        revision=blob.scan_revision,purged_at=blob.purged_at)
 
 
 def evidence_states(case_id, ids, workspace=None):
@@ -158,7 +153,7 @@ def released(version):
 
 def basic_released(version):
     return bool(version.status not in ("purging","purged") and version.blob_id and version.blob.purpose=="evidence"
-        and version.blob.workspace==version.case.workspace and version.blob.state=="clean" and version.blob.sha256==version.digest)
+        and version.blob.workspace==version.case.workspace and version.blob.state in ("available","clean") and version.blob.sha256==version.digest)
 
 
 def collector_accessible(version):
@@ -169,7 +164,8 @@ def collector_accessible(version):
     if not bundle: return True
     if bundle.job.status!="succeeded" or not bundle.validated_at: return False
     members=list(bundle.members.select_related("evidence__blob","evidence__case"))
-    return bool(members) and all(basic_released(m.evidence) for m in members)
+    from .service import PROCESSED
+    return bool(members) and all(basic_released(m.evidence) and m.evidence.status in PROCESSED for m in members)
 
 
 def require_versions(case_id, ids=None):
@@ -181,7 +177,7 @@ def require_versions(case_id, ids=None):
         if versions.count() != len(set(ids)):
             raise Conflict("An evidence reference is unavailable.")
     if any(not released(v) for v in versions):
-        raise Conflict("Evidence is quarantined or unscanned; processing and downloads are blocked.")
+        raise Conflict("Evidence is unavailable or on hold; processing and downloads are blocked.")
 
 
 def evidence_bytes(version, workspace, allow_quarantine=False):
@@ -193,7 +189,7 @@ def evidence_bytes(version, workspace, allow_quarantine=False):
     if version.status == "purging":
         raise Conflict("Evidence content is being purged.")
     if not version.blob_id:
-        raise Conflict("Legacy evidence requires private-storage migration and scanning.")
+        raise Conflict("Legacy evidence requires private-storage migration.")
     if version.blob.purpose != "evidence" or version.blob.sha256 != version.digest:
         raise Conflict("Evidence integrity check failed")
     if not allow_quarantine and not collector_accessible(version):
@@ -204,7 +200,7 @@ def evidence_bytes(version, workspace, allow_quarantine=False):
 def attach_evidence(version):
     from .service import Conflict, Gone
     if version.status == "purged":
-        raise Gone("Purged evidence cannot be restored by migration or scanning.")
+        raise Gone("Purged evidence cannot be restored by migration.")
     if version.status == "purging":
         raise Conflict("Evidence content is being purged.")
     if version.blob_id:
@@ -218,66 +214,18 @@ def attach_evidence(version):
     return blob
 
 
-def ensure_clean(version, actor):
-    from .service import Conflict
-    blob = attach_evidence(version)
-    if blob.state == "clean":
-        return
-    if blob.state in ("infected", "held", "purging", "purged"):
-        raise Conflict("Document quarantine blocks processing")
-    scan(blob, actor)
+def ensure_available(version, actor):
+    blob=attach_evidence(version)
+    verify_available(blob,actor)
     version.refresh_from_db()
     if not released(version):
-        raise Conflict("Document quarantine blocks processing")
+        from .service import Conflict
+        raise Conflict("Document is unavailable or on hold")
 
 
-def scan(blob, actor):
-    from .service import Conflict
-    with transaction.atomic():
-        blob = models.PrivateBlob.objects.get(pk=blob.pk)
-        if blob.state == "clean":
-            return
-        if blob.state in ("held", "infected", "purging", "purged"):
-            raise Conflict("Document quarantine blocks scanning until an explicit rescan.")
-        if (blob.state == "scanning" and blob.scan_started_at
-                and blob.scan_started_at+timedelta(seconds=settings.DOCUMENT_SCAN_TIMEOUT+5) > timezone.now()):
-            raise ScanUnavailable("A scan is already in progress")
-        token, revision = uuid4(), blob.scan_revision
-        blob.state, blob.scan_token, blob.scan_started_at = "scanning", token, timezone.now()
-        blob.save(update_fields=["state", "scan_token", "scan_started_at"])
-    read(blob, blob.workspace, allow_quarantine=True)  # Integrity before handing a path to the scanner.
-    name = "unavailable"
-    outcome = "scan_failed"
-    try:
-        scanner = import_string(settings.DOCUMENT_SCANNER)()
-        name = str(scanner.name)[:100]
-        with adapter(blob).scan_file(blob) as scan_path:
-            # A remote adapter must materialize only the exact immutable bytes.
-            from .recovery_journal import file_hash
-            if file_hash(scan_path) != (blob.sha256, blob.size):
-                raise Conflict("Private document integrity check failed")
-            verdict = scanner.scan(scan_path)
-            if file_hash(scan_path) != (blob.sha256, blob.size):
-                raise Conflict("Private document integrity check failed")
-        if verdict not in ("clean", "infected"):
-            raise ScanUnavailable("Invalid scanner verdict")
-        read(blob, blob.workspace, allow_quarantine=True)  # Reject bytes changed during scanning.
-        outcome = verdict
-    except (ImportError, AttributeError, OSError, ScanUnavailable):
-        outcome = "scan_failed"
-    with transaction.atomic():
-        current = models.PrivateBlob.objects.get(pk=blob.pk)
-        if current.scan_revision != revision or current.sha256 != blob.sha256 or current.scan_token != token:
-            raise Conflict("Quarantine state changed while scanning; retry the current scan.")
-        current.state, current.scanner, current.scanned_at = outcome, name, timezone.now()
-        current.scan_token = None
-        current.save(update_fields=["state", "scanner", "scanned_at", "scan_token"])
-        models.BlobScan.objects.create(blob=current, revision=revision, sha256=blob.sha256, outcome=outcome, scanner=name, actor=actor)
-        models.AccessEvent.objects.create(workspace=blob.workspace, actor=actor, resource="documents/"+str(blob.pk), operation="scan_"+outcome)
-    if outcome == "scan_failed":
-        raise ScanUnavailable("Scanner unavailable; document remains quarantined")
-    if outcome == "infected":
-        raise Conflict("Scanner blocked the document")
+def verify_available(blob, actor):
+    """Verify immutable bytes and document availability; no antivirus verdict is made."""
+    read(blob,blob.workspace)
 
 
 def pack_bytes(pack):

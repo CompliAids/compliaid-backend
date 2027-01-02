@@ -1,0 +1,4 @@
+# Optional Windows/local console-login credential provider support.
+# Preserve the backend's existing boto3/botocore versions; do not upgrade to install CRT.
+-r ../backend/requirements.txt
+awscrt==0.38.0

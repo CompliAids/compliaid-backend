@@ -13,7 +13,7 @@ from .evidence import Invalid, iso_day, string
 
 OUTCOMES={"supported","insufficient_evidence","conflicting_evidence","not_assessed"}
 STATUSES=OUTCOMES|{"unreviewed","review_stale"}
-FILTERS={"control","regulation","owner_user_id","status","evidence_status","due_before","due_after","overdue","assessment_id","lifecycle_status","requirement_key","audit_cycle_id"}
+FILTERS={"q","control","regulation","owner_user_id","status","evidence_status","due_before","due_after","overdue","assessment_id","lifecycle_status","requirement_key","audit_cycle_id","audit_year"}
 
 
 def identifier(raw):
@@ -103,7 +103,7 @@ def serialise(row,detail=False,today=None):
     state="unreviewed" if review is None else review.outcome if review.input_sha256==fingerprint else "review_stale"
     evidence=value["evidence"]
     evidence_state="none" if not evidence else "source_superseded" if any(v["source_superseded"] for v in evidence+value["links"]) else "blocked" if any(
-        v["storage_state"]!="clean" or v["status"] not in service.PROCESSED for v in evidence) else "released"
+        v["storage_state"] not in ("available","clean") or v["status"] not in service.PROCESSED for v in evidence) else "released"
     from . import remediation
     tasks=delegation.task_query(models.RemediationTask.objects.filter(source_run__case_id=row.case_id))
     result=dict(id=str(row.pk),assessment_id=row.case_id,control_id=row.case.control,revision=row.revision,title=row.title,
@@ -130,6 +130,9 @@ def allowed_rows(user):
 def filtered(request):
     if set(request.GET)-FILTERS-{"limit","offset"}: raise Invalid("Unknown compliance filter")
     query=allowed_rows(request.principal)
+    if request.GET.get("q"):
+        q=string(request.GET["q"],"search",200)
+        query=query.filter(Q(title__icontains=q)|Q(case__control__icontains=q)|Q(case__application__icontains=q)|Q(owner__email__icontains=q)|Q(source__edition__ids__icontains=q))
     from .audit_cycles import filter_ids
     cycle_ids = filter_ids(request, "assessment")
     if cycle_ids is not None:
@@ -207,6 +210,7 @@ def requirement_values(user,case,body):
     if source is None or not source["text"].strip(): raise Invalid("Select an exact source passage from this assessment's current rule basis")
     if case['control'] in CATALOGUE_REQUIREMENTS:
         from .catalogue_rules import requirement_sources
+        from .db import queries
         conf=service.latest_confirmation(queries,case['id'])
         if source['id'] not in requirement_sources(case['control'],case['requirement_key'],json.loads(conf['facts']) if conf else None):
             raise Invalid('Bind the published source for the selected authority, actor and requirement')
@@ -342,7 +346,7 @@ def reviews(request,rid):
             from .catalogue_rules import requirement_sources
             if not bound or row.source_id not in requirement_sources(value['case']['control'],value['case']['requirement_key'],bound['facts']):
                 raise Invalid('Supported catalogue review requires a current run and the matching authority/actor source passage')
-        if not citations or not value["source_current"] or any(v["source_superseded"] or v["storage_state"]!="clean" or v["status"] not in service.PROCESSED for v in value["evidence"]):
+        if not citations or not value["source_current"] or any(v["source_superseded"] or v["storage_state"] not in ("available","clean") or v["status"] not in service.PROCESSED for v in value["evidence"]):
             raise service.Conflict("Supported review needs current released citations and a current source mapping")
         if user["actor"] in actors: raise PermissionError("A different reviewer must support evidence they did not upload/confirm")
     fingerprint=service.digest(service.canonical(value).encode())

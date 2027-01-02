@@ -625,6 +625,7 @@ class Notification(models.Model):
     task = models.ForeignKey(RemediationTask,null=True,on_delete=models.PROTECT,related_name="notifications")
     operational_record = models.ForeignKey("OperationalRecord",null=True,on_delete=models.PROTECT,related_name="notifications")
     auditor_engagement = models.ForeignKey("AuditorEngagement",null=True,on_delete=models.PROTECT,related_name="notifications")
+    provider_run = models.ForeignKey("ProviderCollectionRun",null=True,on_delete=models.PROTECT,related_name="notifications")
     event = models.ForeignKey(RemediationEvent,null=True,on_delete=models.PROTECT)
     kind = models.CharField(max_length=40)
     dedupe_key = models.CharField(max_length=64)
@@ -635,9 +636,10 @@ class Notification(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["workspace","recipient","dedupe_key"],name="notification_recipient_key"),
-            models.CheckConstraint(condition=(models.Q(task__isnull=False,operational_record__isnull=True,auditor_engagement__isnull=True)|
-                models.Q(task__isnull=True,operational_record__isnull=False,auditor_engagement__isnull=True)|
-                models.Q(task__isnull=True,operational_record__isnull=True,auditor_engagement__isnull=False)),name="notification_one_target")]
+            models.CheckConstraint(condition=(models.Q(task__isnull=False,operational_record__isnull=True,auditor_engagement__isnull=True,provider_run__isnull=True)|
+                models.Q(task__isnull=True,operational_record__isnull=False,auditor_engagement__isnull=True,provider_run__isnull=True)|
+                models.Q(task__isnull=True,operational_record__isnull=True,auditor_engagement__isnull=False,provider_run__isnull=True)|
+                models.Q(task__isnull=True,operational_record__isnull=True,auditor_engagement__isnull=True,provider_run__isnull=False)),name="notification_one_target")]
         indexes = [models.Index(fields=["workspace","recipient","read_at","created_at"],name="notification_inbox")]
 
 
@@ -775,7 +777,7 @@ class PrivateBlob(models.Model):
     sha256 = models.CharField(max_length=64)
     size = models.PositiveIntegerField()
     purpose = models.CharField(max_length=20)
-    state = models.CharField(max_length=20,default="quarantined")
+    state = models.CharField(max_length=20,default="available")
     scan_revision = models.PositiveIntegerField(default=1)
     scanned_at = models.DateTimeField(null=True)
     scan_token = models.UUIDField(null=True)
@@ -1723,3 +1725,135 @@ class AuditorTaskEvent(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["task", "revision"], name="auditor_task_event_revision")]
+
+
+class DPCOInvitationSetup(models.Model):
+    digest = models.CharField(max_length=64, primary_key=True)
+    invitation = models.ForeignKey(DPCOEmailInvitation, on_delete=models.CASCADE)
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True)
+
+
+class PostureAsset(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    workspace = models.ForeignKey(Workspace, on_delete=models.PROTECT)
+    kind = models.CharField(max_length=20)
+    purpose = models.CharField(max_length=200, blank=True)
+    identifier = models.CharField(max_length=253)
+    business_impact = models.CharField(max_length=16, default="unknown")
+    data_sensitivity = models.CharField(max_length=16, default="unknown")
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    challenge = models.CharField(max_length=100)
+    verified_at = models.DateTimeField(null=True)
+    revoked_at = models.DateTimeField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    revision = models.PositiveIntegerField(default=1)
+    monitoring_enabled = models.BooleanField(default=False)
+    monitoring_options = models.JSONField(default=dict)
+    monitoring_cadence = models.CharField(max_length=12, default='manual')
+    next_run_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["workspace","kind","identifier"],name="posture_asset_workspace_identifier")]
+
+
+class CompanyWorkflowSetup(models.Model):
+    workspace = models.OneToOneField(Workspace, primary_key=True, on_delete=models.PROTECT)
+    data = models.JSONField(default=dict)
+    revision = models.PositiveIntegerField(default=1)
+    completed_at = models.DateTimeField(null=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class BusinessRiskRecord(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    workspace = models.ForeignKey(Workspace, on_delete=models.PROTECT)
+    requirement = models.ForeignKey(WorkspaceRequirement, on_delete=models.PROTECT)
+    likelihood = models.PositiveSmallIntegerField()
+    impact = models.PositiveSmallIntegerField()
+    rationale = models.TextField()
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class WorkflowActionTask(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    workspace = models.ForeignKey(Workspace, on_delete=models.PROTECT)
+    title = models.CharField(max_length=300)
+    description = models.TextField(blank=True)
+    control_id = models.CharField(max_length=40, blank=True)
+    source_watch = models.ForeignKey(RegulatoryWatch, null=True, on_delete=models.PROTECT)
+    provider_run = models.ForeignKey('ProviderCollectionRun', null=True, on_delete=models.PROTECT)
+    external_run = models.ForeignKey('ExternalPostureRun', null=True, on_delete=models.PROTECT)
+    source_finding_id = models.CharField(max_length=100, blank=True)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    due_date = models.DateField()
+    priority = models.CharField(max_length=12, default='medium')
+    status = models.CharField(max_length=20, default='open')
+    revision = models.PositiveIntegerField(default=1)
+    history = models.JSONField(default=list)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class ProviderConnection(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    workspace = models.ForeignKey(Workspace, on_delete=models.PROTECT)
+    provider = models.CharField(max_length=30)
+    label = models.CharField(max_length=200)
+    account_id = models.CharField(max_length=300, blank=True)
+    config = models.JSONField(default=dict)
+    external_id = models.CharField(max_length=100)
+    status = models.CharField(max_length=30, default='draft')
+    revision = models.PositiveIntegerField(default=1)
+    authorized_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    assessment = models.ForeignKey(Assessment, null=True, on_delete=models.PROTECT)
+    asset = models.ForeignKey(PostureAsset, null=True, on_delete=models.PROTECT, related_name="connections")
+    cadence = models.CharField(max_length=16, default='manual')
+    schedule_enabled = models.BooleanField(default=False)
+    notify_on_failure = models.BooleanField(default=True)
+    next_run_at = models.DateTimeField(null=True)
+    last_run_at = models.DateTimeField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    disconnected_at = models.DateTimeField(null=True)
+
+
+class ProviderCollectionRun(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    connection = models.ForeignKey(ProviderConnection, on_delete=models.PROTECT)
+    job = models.OneToOneField(BackgroundJob, null=True, on_delete=models.PROTECT)
+    connection_revision = models.PositiveIntegerField()
+    status = models.CharField(max_length=24, default='queued')
+    findings = models.JSONField(default=list)
+    coverage = models.JSONField(default=list)
+    inventory = models.JSONField(default=list)
+    evidence = models.ForeignKey(Evidence, null=True, on_delete=models.PROTECT)
+    summary = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True)
+
+
+class ExternalPostureRun(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    asset = models.ForeignKey(PostureAsset, on_delete=models.PROTECT)
+    job = models.OneToOneField(BackgroundJob, null=True, on_delete=models.PROTECT)
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    result = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True)
+
+
+class RegulatoryImpactReview(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    watch = models.ForeignKey(RegulatoryWatch, on_delete=models.PROTECT, related_name='impact_reviews')
+    source_sha256 = models.CharField(max_length=64)
+    what_changed = models.TextField()
+    why_it_matters = models.TextField()
+    recommended_action = models.TextField()
+    impact = models.CharField(max_length=12)
+    deadline = models.DateField(null=True)
+    control_ids = models.JSONField(default=list)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)

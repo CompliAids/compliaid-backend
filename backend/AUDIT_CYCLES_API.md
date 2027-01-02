@@ -71,3 +71,34 @@ Targeted regressions cover tenant/role/CSRF/delegation boundaries, chronology an
 Verified 14 December 2026: 212 targeted tests passed in 148.227 seconds across `test_audit_cycles`, `test_reporting`, `test_planning`, `test_shared_compliance`, `test_retention`, `test_offboarding`, `test_recovery`, `test_access_grants` and `test_audit_signatures`. Includes 18 new cycle tests and one new recovery regression. `python manage.py check` passed; `python manage.py makemigrations --check --dry-run` detected no missing migrations. Test log: `var/audit-cycles-targeted.log`.
 
 Guided setup, carry-forward proposals, bulk owner assignment and frontend FY-selector integration are separate remaining BA02 work. AI, provider selection, the full backend suite and combined manual testing remain deferred.
+
+
+## Workspace reporting-year filter
+
+The company header offers fiscal years from 2023 through the next calendar year
+(at least through 2027), newest first, and defaults to the current calendar year.
+Options and the automatic default refresh on window focus and every minute, so
+an open workspace advances at New Year. An explicitly selected year is remembered
+per workspace for the browser session and is retained across date changes and
+company pages. Local date-rollover and navigation browser tests passed (4 checks;
+`var/audit-year-auto-tests.log`); production build passed (`var/audit-year-auto-build.log`). This is a reporting-year filter, independent of explicit cycle
+association records; selecting a year creates no database records.
+
+`audit_year=2024` uses inclusive January 1 through December 31. Assessments and
+requirements use assessment-period overlap; evidence uses its classified period
+with assessment-period fallback for unclassified evidence; plans use the latest
+revision period. Reports use the snapshotted audit-cycle period or included
+assessment/plan periods. Remediation uses its source assessment period; manual
+workspace tasks and privacy operations use their recorded due date. Filtering
+runs before pagination and intersects an explicit `audit_cycle_id` when supplied.
+Invalid years return 400. Existing workspace, native membership, role and record
+visibility checks remain authoritative. Settings, people, catalogue definitions
+and integration connections are workspace-wide and are not assigned invented
+years. Year filtering is available on assessments, compliance requirements and
+summary, evidence catalogue, plans, reports, remediation tasks, workflow tasks
+and operational-record collections.
+
+Local verification receipts: `var/audit-year-backend-final.log` (4 focused
+backend regressions), `var/audit-year-browser-tests.log` (5 browser checks,
+including exact dropdown options, narrow widths, remembered selection across
+11 routes and year-filter requests), `var/audit-year-build.log` (production build).

@@ -38,14 +38,6 @@ class MemoryStorage(PrivateStorageBackend):
         self.events.append("delete")
         self.objects.pop(blob.object_key, None)
 
-    @contextmanager
-    def scan_file(self, blob):
-        with tempfile.TemporaryDirectory(dir=Path(settings.PRIVATE_DOCUMENT_ROOT).parent) as folder:
-            path = Path(folder)/"scan.bin"
-            path.write_bytes(b"tampered" if self.corrupt_scan else self.objects[blob.object_key])
-            self.events.append("scan")
-            yield path
-        self.events.append("scan_cleanup")
 
     def health(self):
         return dict(ok=True, code="storage_available")
@@ -81,28 +73,15 @@ class StorageBackendTests(PrivateStorageTestMixin, TestCase):
         blob = self.store()
         with self.assertRaises(service.Missing):
             private_storage.read(blob, "other-workspace", True)
-        with self.assertRaises(service.Conflict):
-            private_storage.read(blob, blob.workspace)
-        self.assertNotIn("read", MemoryStorage.events)
-        private_storage.scan(blob, "fixture")
+        self.assertEqual(private_storage.read(blob, blob.workspace), b"fictional evidence")
+        private_storage.verify_available(blob, "fixture")
         blob.refresh_from_db()
-        self.assertEqual(blob.state, "clean")
-        self.assertIn("scan_cleanup", MemoryStorage.events)
+        self.assertEqual(blob.state, "available")
         self.assertEqual(private_storage.read(blob, blob.workspace), b"fictional evidence")
         MemoryStorage.objects[blob.object_key] = b"changed"
         with self.assertRaises(service.Conflict):
             private_storage.read(blob, blob.workspace)
 
-    @override_settings(PRIVATE_STORAGE_DEFAULT="fixture")
-    def test_materialized_scanner_bytes_must_match_original(self):
-        blob = self.store()
-        MemoryStorage.corrupt_scan = True
-        with patch("tests.private_support.CleanScanner.scan") as scanner:
-            with self.assertRaises(service.Conflict):
-                private_storage.scan(blob, "fixture")
-            scanner.assert_not_called()
-        blob.refresh_from_db()
-        self.assertNotEqual(blob.state, "clean")
 
     @override_settings(PRIVATE_STORAGE_DEFAULT="fixture")
     def test_batch_rollback_removes_nonlocal_orphans_but_keeps_committed_objects(self):
@@ -164,7 +143,6 @@ class StorageBackendTests(PrivateStorageTestMixin, TestCase):
         blob.object_key = "../other"
         with self.assertRaises(service.Conflict):
             private_storage.read(blob, blob.workspace)
-        self.assertNotIn("read", MemoryStorage.events)
 
     def test_local_exclusive_creation_and_size_integrity(self):
         blob = self.store()

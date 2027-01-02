@@ -187,10 +187,21 @@ class JobTests(PrivateStorageTestMixin, TestCase):
         self.upload()
         job=jobs.claim("fixture")
         prepared=jobs.prepare(job)
-        with patch("backend.jobs.timezone.now",side_effect=[timezone.now(),job.lease_until+timedelta(seconds=1)]):
+        started=timezone.now()
+        expired=job.lease_until+timedelta(seconds=1)
+        expired_after_writes=False
+        def commit_clock():
+            nonlocal expired_after_writes
+            # Advance at the observable write boundary, not an incidental count of
+            # calls shared with Django's auto_now metadata. Keep it expired thereafter.
+            expired_after_writes |= models.Exhibit.objects.filter(version_id=job.evidence_id).exists()
+            return expired if expired_after_writes else started
+        with patch("backend.jobs.timezone.now",side_effect=commit_clock):
             with self.assertRaises(jobs.LostLease):
                 jobs.complete(job.pk,job.lease_token,prepared)
+        self.assertTrue(expired_after_writes)
         self.assertEqual(models.Exhibit.objects.count(),0)
+        self.assertFalse(models.EvidenceExtraction.objects.filter(evidence_id=job.evidence_id).exists())
         self.assertEqual(models.Evidence.objects.get().status,"processing")
         self.assertEqual(models.BackgroundJob.objects.get().status,"running")
 

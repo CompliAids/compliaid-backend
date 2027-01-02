@@ -61,7 +61,7 @@ Company and licence snapshots contain their verification state at capture time. 
 
 Owner IDs must identify active workspace members with permission to contribute. Ownership may be left null. Cadence accepts unknown, ad_hoc, monthly, quarterly, annually or custom. A known cadence requires a basis. Due dates must lie within the current assessment period and may be left null while planning.
 
-C08 initially attaches B02's access-review provision and bank-scope passage. For other controls, provide **source_passage_ids** from the library. Sources must have indexed text and match the control's catalogue references. Unverified FAQ editions are ineligible as a resolved decision's source. The catalogue list provides candidates for human selection. Planning supports catalogue controls while **execution_supported** identifies C08 as the currently executable assessment rule.
+C08 initially attaches B02's access-review provision and bank-scope passage. For other controls, provide **source_passage_ids** from the library. Sources must have indexed text and match the control's catalogue references. Unverified FAQ editions are ineligible as a resolved decision's source. The catalogue list provides candidates for human selection. Read **execution_supported** from the current catalogue; all 29 control IDs now have bounded assessment contracts, with control-specific source publication, input and independent-review prerequisites. Research coverage alone does not satisfy those prerequisites.
 
 New items return **applicability: unresolved**, **legal_review: pending**, and **licence_mapping: confirm by licence**. These are planning decisions for the selected source passages, entity, activity and period. A verified company or licence alone does not resolve applicability.
 

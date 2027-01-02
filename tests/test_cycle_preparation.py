@@ -24,7 +24,7 @@ class CyclePreparationTests(CycleFixture,TestCase):
         self.item=m.PlannedControl.objects.create(plan=self.plan,control=control)
         planning.save_item(self.user,self.item,self.config(),0)
         m.ApplicabilityDecision.objects.create(plan_revision=self.version,item_revision=planning.latest(self.item),outcome='applies',rationale='Fictional historical decision',reviewer_qualification='Fixture only',reviewed_by='fixture')
-        blob=private_storage.store(self.workspace.pk,b'fictional evidence','fixture');private_storage.scan(blob,'fixture')
+        blob=private_storage.store(self.workspace.pk,b'fictional evidence','fixture');private_storage.verify_available(blob,'fixture')
         self.evidence.blob=blob;self.evidence.original=b'';self.evidence.status='ready_for_review';self.evidence.save()
         m.Exhibit.objects.create(version=self.evidence,locator='line:1',body='fictional evidence')
         body=dict(assessment_id=self.case.pk,source_passage_id=planning.B02+'/III.1.1.b',title='Review access',owner_user_id=self.owner.pk,due_date='2026-06-30',reason='Fictional requirement')

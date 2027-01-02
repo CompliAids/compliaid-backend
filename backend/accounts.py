@@ -190,7 +190,7 @@ def signin(request):
 
 @account_api("POST")
 def enrol_dpco(request):
-    """Explicitly classify an invited legacy identity; never convert a company member."""
+    """Retained compatibility endpoint; account types cannot be converted."""
     verified(request.user)
     from . import security
     if not security.recent(request):
@@ -199,14 +199,8 @@ def enrol_dpco(request):
     if set(body)!={"accepted"} or body["accepted"] is not True:
         raise Invalid("Explicitly accept standalone DPCO registration.")
     profile=models.AccountProfile.objects.select_for_update().get(user=request.user)
-    if request.user.is_staff or request.user.is_superuser or models.Membership.objects.filter(user=request.user).exists():
-        raise PermissionError("Use a separate DPCO account. Company memberships cannot be converted.")
-    invited=(models.DPCOEmailInvitation.objects.filter(email=request.user.email.casefold(),status="offered",expires_at__gt=timezone.now()).exists()
-             or models.DPCOHandoff.objects.filter(grant__grantee=request.user).exists())
-    if not invited:
-        raise PermissionError("An external DPCO invitation is required to enrol an existing account.")
-    profile.account_type="external_dpco";profile.save(update_fields=["account_type"])
-    security.queue_audit(request,"standalone_dpco_enrolled")
+    if profile.account_type != "external_dpco":
+        raise PermissionError("Use a separate DPCO account and email. Company accounts cannot be converted, even when invited.")
     return user_data(request.user)
 
 

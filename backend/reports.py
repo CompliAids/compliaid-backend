@@ -148,7 +148,7 @@ def evaluate(db, user, case, body):
     rejected = [item["filename"] for item in evidence if item["status"] == "rejected"]
     if rejected:
         raise service.Conflict("Replace rejected uploads before evaluating: " + ", ".join(rejected))
-    if any(item["status"] not in service.PROCESSED or item["storage_state"] != "clean" for item in evidence):
+    if any(item["status"] not in service.PROCESSED or item["storage_state"] not in ("available","clean") for item in evidence):
         raise service.Conflict("Wait for document processing to finish before evaluating.")
 
     version_ids = [v["id"] for v in evidence]

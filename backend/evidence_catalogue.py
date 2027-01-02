@@ -10,7 +10,7 @@ from .planning import freeze
 @api('GET')
 def collection(request):
     # Metadata access follows existing evidence roles; delegated callers remain denied by guard.
-    limit,offset=pagination(request,{'q','category','tag','period_start','period_end','entity','application','control_id','current','audit_cycle_id'})
+    limit,offset=pagination(request,{'q','category','tag','period_start','period_end','entity','application','control_id','current','audit_cycle_id','audit_year'})
     qs=m.Evidence.objects.select_related('case','blob','catalogue_entry').filter(case__workspace=request.principal['workspace']).defer('original')
     from .audit_cycles import filter_ids
     cycle_ids = filter_ids(request, 'evidence')
@@ -42,7 +42,7 @@ def collection(request):
     rows=[]
     for v in qs.order_by('-created','pk')[offset:offset+limit]:
         meta=getattr(v,'catalogue_entry',None)
-        available=v.status in service.PROCESSED and bool(v.blob_id) and v.blob.state=='clean' and not v.purged_at
+        available=v.status in service.PROCESSED and bool(v.blob_id) and v.blob.state in ('available','clean') and not v.purged_at
         rows.append(dict(evidence_id=v.pk,assessment_id=v.case_id,filename=v.filename,version=v.seq,sha256=v.digest,created=v.created,
             entity=v.case.entity,application=v.case.application,control_id=v.case.control,current=v.is_latest,status=v.status,
             category=meta.category if meta else None,label=meta.label if meta else v.filename,tags=meta.tags if meta else [],

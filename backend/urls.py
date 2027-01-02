@@ -9,6 +9,8 @@ from . import reporting
 from . import cycle_preparation
 from . import audit_cycles
 from . import jobs
+from . import posture, posture_jobs, integrations, workflow_hub
+from . import dpco_setup
 from . import offboarding
 from . import storage_api
 from . import retention
@@ -22,6 +24,7 @@ from . import control_lifecycle
 from . import document_templates, document_inputs, drafting
 from . import analyst
 from . import collectors
+from . import security_posture_api
 from . import record_coverage
 from . import operational_records, evidence_catalogue, regulatory_monitor
 from . import signatures
@@ -53,11 +56,15 @@ library_urls = [
     path("passages/<str:sha>/<str:locator>", views.passage, name="passage"),
 ]
 case_urls = [
+    path("security-posture/schema", security_posture_api.schema),
+    path("security-posture/preview", security_posture_api.preview),
+    path("security-posture/bundle", security_posture_api.bundle),
     path("evidence/<str:eid>/content-risk", content_risk.evidence),
     path("collector-bundles/schema",collectors.schema),
     path("collector-bundles/preview",collectors.preview),
     path("collector-bundles",collectors.collection),
     path("collector-bundles/<uuid:bid>",collectors.detail),
+    path("analyst/status",analyst.runtime_status),
     path("analyst/retrieval",analyst.preview),
     path("analyst/runs/jobs",analyst.collection),
     path("analyst/runs",analyst.collection),
@@ -65,7 +72,7 @@ case_urls = [
     path("analyst/runs/<uuid:aid>/review",analyst.review),
     path("evidence/<str:eid>/storage", storage_api.detail),
     path("evidence/<str:eid>/quarantine", storage_api.hold),
-    path("evidence/<str:eid>/scan", storage_api.scan),
+    path("evidence/<str:eid>/release", storage_api.release),
     path("evidence/jobs", jobs.upload),
     path("runs/jobs", jobs.assessment),
     path("runs/<str:rid>/tasks", remediation.generate),
@@ -204,6 +211,7 @@ urlpatterns = [
     path("v1/plans/<uuid:pid>/items/<uuid:iid>/applicability", planning.review),
     path("v1/auth/csrf", accounts.csrf),
     path("v1/auth/signup", accounts.signup),
+    path("v1/auth/dpco/invitation-setup", dpco_setup.setup),
     path("v1/auth/dpco/signup", accounts.signup,{"account_type":"external_dpco"}),
     path("v1/auth/dpco/enrol", accounts.enrol_dpco),
     path("v1/auth/login", accounts.signin),
@@ -258,7 +266,7 @@ urlpatterns = [
     path("v1/reports/<uuid:rid>/auditor/<uuid:hid>/deliverables/<uuid:did>/review", auditor.review_deliverable),
     path("v1/reports/<uuid:rid>/auditor/<uuid:hid>/deliverables/<uuid:did>/download", auditor.download_deliverable),
     path("v1/reports/<uuid:rid>/auditor/<uuid:hid>/deliverables/<uuid:did>/filing", auditor.filing),
-    path("v1/reports/<uuid:rid>/auditor/<uuid:hid>/deliverables/<uuid:did>/scan", auditor.scan_deliverable),
+    path("v1/reports/<uuid:rid>/auditor/<uuid:hid>/deliverables/<uuid:did>/security", auditor.document_control),
     path("v1/reports/<uuid:rid>/auditor/<uuid:hid>/returns", auditor.seal_returns),
     path("v1/reports/<uuid:rid>/auditor/<uuid:hid>/manifests/<uuid:mid>", auditor.manifest),
     path("v1/reports/<uuid:rid>/auditor/<uuid:hid>/recommendations", auditor.recommend),
@@ -276,6 +284,28 @@ urlpatterns = [
     path("v1/audit-cycles/<uuid:cid>/carry-forward-proposals",cycle_preparation.proposals,{'kind':'carry_forward'}),
     path("v1/audit-cycles/<uuid:cid>/owner-assignment-proposals",cycle_preparation.proposals,{'kind':'owner_assignment'}),
     path("v1/cycle-preparations/<uuid:pid>",cycle_preparation.detail),
+    path("v1/regulatory-watches/<uuid:wid>/check", regulatory_monitor.check_now),
+    path("v1/regulatory-watches/<uuid:wid>/impact", regulatory_monitor.review_impact),
+    path("v1/workflow/setup", workflow_hub.setup),
+    path("v1/workflow/risks", workflow_hub.risks),
+    path("v1/workflow/tasks", workflow_hub.tasks),
+    path("v1/workflow/tasks/<uuid:tid>", workflow_hub.task_detail),
+    path("v1/integrations", integrations.collection),
+    path("v1/integrations/<uuid:cid>", integrations.detail),
+    path("v1/integrations/<uuid:cid>/deployment", integrations.deployment),
+    path("v1/integrations/<uuid:cid>/authorize", integrations.authorize),
+    path("v1/integrations/<uuid:cid>/disconnect", integrations.disconnect),
+    path("v1/integrations/<uuid:cid>/archive", integrations.archive),
+    path("v1/integrations/<uuid:cid>/reconnect", integrations.reconnect),
+    path("v1/integrations/<uuid:cid>/runs", integrations.runs),
+    path("v1/posture/assets/<uuid:aid>/runs", posture_jobs.runs),
+    path("v1/posture/assets/<uuid:aid>/schedule", posture_jobs.schedule),
+    path("v1/posture/assets/<uuid:aid>/runs/<uuid:rid>/evidence", posture_jobs.evidence),
+    path("v1/posture/schema", posture.monitoring_schema),
+    path("v1/posture/assets", posture.assets),
+    path("v1/posture/assets/<uuid:aid>/verify", posture.verify),
+    path("v1/posture/assets/<uuid:aid>/scope", posture.monitoring_scope),
+    path("v1/posture/assets/<uuid:aid>/revoke", posture.revoke),
     path("v1/audit-cycles", audit_cycles.collection),
     path("v1/audit-cycles/<uuid:cid>", audit_cycles.detail),
     path("v1/audit-cycles/<uuid:cid>/links", audit_cycles.links),

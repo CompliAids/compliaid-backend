@@ -138,7 +138,7 @@ def backup_platform(reason, actor="operator"):
                 database=dict(sha256=digest,size=size), objects=objects, migrations=schema, journal=head,
                 omissions=[dict(id=o["id"], state=o["state"]) for o in objects if not o["present"]],
                 limitations=["Local unencrypted recovery copy; no remote replication or off-site storage is inferred.",
-                    "Application secrets and scanner binaries are configured separately.",
+                    "Application secrets and processing dependencies are configured separately.",
                     "Unreferenced private files are excluded. Purging/purged missing payloads remain unavailable."])
             encoded = reporting.encoded(manifest)
             journal.write_new(destination/"manifest.json", encoded)
@@ -378,7 +378,7 @@ def reconcile(db, private_root, events):
     db.execute("""INSERT INTO backend_auditsignaturerevocation(signature_id,actor_id,reason,created_at)
         SELECT s.id,NULL,'Recovery requires a new reviewed report and fresh signatures',? FROM backend_auditsignature s
         WHERE NOT EXISTS(SELECT 1 FROM backend_auditsignaturerevocation r WHERE r.signature_id=s.id)""",(now,))
-    db.execute("UPDATE backend_privateblob SET state=CASE WHEN state IN ('purging','purged','held','infected') THEN state WHEN purpose IN ('evidence','dpco_deliverable') THEN 'quarantined' ELSE state END,scan_token=NULL,scan_revision=scan_revision+1")
+    db.execute("UPDATE backend_privateblob SET state=CASE WHEN state IN ('purging','purged','held','infected') THEN state WHEN purpose IN ('evidence','dpco_deliverable') THEN 'available' ELSE state END,scan_token=NULL,scan_revision=scan_revision+1")
     db.execute("UPDATE backend_auditordeliverable SET content_status='recovery_review' WHERE content_status='available'")
     db.execute("UPDATE backend_cyclepreparation SET status='cancelled',revision=revision+1 WHERE status='proposed'")
     db.execute("""INSERT INTO backend_cyclepreparationevent(preparation_id,revision,action,actor_id,reason,data,created_at)

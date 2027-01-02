@@ -224,6 +224,8 @@ def run_reminders(request):
 
 def deliverable(notification):
     """Recheck access, opt-in and relevance immediately before external delivery."""
+    if notification.provider_run_id:
+        return False  # Provider collection alerts are in-app only; never enqueue external email here.
     if notification.auditor_engagement_id:
         from .auditor import notification_deliverable
         return notification_deliverable(notification)

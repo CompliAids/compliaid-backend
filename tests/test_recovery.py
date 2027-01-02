@@ -171,7 +171,7 @@ class RecoveryTests(PrivateStorageTestMixin, TransactionTestCase):
         row,root=self.prepared(self.backup())
         with recovery.db_open(root/'database.sqlite3') as db:
             self.assertEqual(db.execute('SELECT content_status FROM backend_auditordeliverable WHERE id=?',(returned.pk.hex,)).fetchone()[0],'recovery_review')
-            self.assertEqual(db.execute('SELECT state FROM backend_privateblob WHERE id=?',(blob.pk.hex,)).fetchone()[0],'quarantined')
+            self.assertEqual(db.execute('SELECT state FROM backend_privateblob WHERE id=?',(blob.pk.hex,)).fetchone()[0],'available')
             self.assertEqual(db.execute('SELECT outcome FROM backend_auditordeliverablereview WHERE deliverable_id=?',(returned.pk.hex,)).fetchone()[0],'accepted')
         returned.refresh_from_db();self.assertEqual(returned.content_status,'available')
         self.assertEqual(recovery.check_restore(row.pk)['status'],'verified')
@@ -375,14 +375,14 @@ class RecoveryTests(PrivateStorageTestMixin, TransactionTestCase):
             self.assertEqual(db.execute("SELECT reason FROM backend_legalhold").fetchone()[0],"Preserve fixture records")
             self.assertEqual(db.execute("SELECT COUNT(*) FROM backend_holdrelease").fetchone()[0],0)
 
-    def test_restore_cancels_interrupted_jobs_and_requires_rescanning(self):
+    def test_restore_cancels_interrupted_jobs_and_requires_fresh_review(self):
         job=models.BackgroundJob.objects.create(workspace=self.workspace,requested_by=self.owner,execution_user=self.owner,
             kind="assessment",fingerprint="fixture",payload={})
         jobs.claim("fixture",self.workspace.pk)
         backup=self.backup(); row,root=self.prepared(backup)
         with recovery.db_open(root/"database.sqlite3") as db:
             self.assertEqual(db.execute("SELECT status,retryable,lease_token FROM backend_backgroundjob").fetchone(),("cancelled",0,None))
-            self.assertEqual(db.execute("SELECT state,scan_token FROM backend_privateblob").fetchone(),("quarantined",None))
+            self.assertEqual(db.execute("SELECT state,scan_token FROM backend_privateblob").fetchone(),("available",None))
         job.refresh_from_db()
         self.assertEqual(job.status,"running")
         self.assertTrue(private_storage.path_for(self.blob).exists())

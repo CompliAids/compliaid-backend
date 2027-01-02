@@ -292,13 +292,60 @@ def summary(request, cid):
         limitation="Counts describe visible active links only. Links do not confirm evidence, approve controls or determine legal applicability.")
 
 
-def filter_ids(request, kind):
-    """Optional native-only collection filter; never widens existing source permissions."""
-    cid = request.GET.get("audit_cycle_id")
-    if cid is None:
+def audit_year_period(request):
+    value = request.GET.get("audit_year")
+    if value is None:
         return None
-    cycle = cycle_for(request, planning.uid(cid))
-    return active_links(cycle).filter(**{kind+"__isnull": False}).values_list(kind+"_id", flat=True)
+    if not value.isdecimal() or len(value) != 4 or not 1900 <= int(value) <= 2100:
+        raise Invalid("audit_year must be a four-digit year between 1900 and 2100.")
+    return value + "-01-01", value + "-12-31"
+
+
+def year_ids(request, kind, period):
+    """Calendar reporting-year overlap; never creates or changes cycle associations."""
+    from django.db.models import OuterRef, Subquery, Q
+    workspace = request.principal["workspace"]
+    start, end = period
+    cases = models.Assessment.objects.filter(workspace=workspace, start__lte=end, end__gte=start)
+    if kind == "assessment":
+        return cases.values_list("pk", flat=True)
+    if kind == "evidence":
+        return models.Evidence.objects.filter(case__workspace=workspace).filter(
+            Q(catalogue_entry__period_start__lte=end, catalogue_entry__period_end__gte=start) |
+            Q(catalogue_entry__isnull=True, case__in=cases)).values_list("pk", flat=True)
+    if kind == "plan":
+        latest = models.PlanRevision.objects.filter(plan_id=OuterRef("pk")).order_by("-revision")
+        return models.CompliancePlan.objects.filter(organisation__workspace=workspace).annotate(
+            year_start=Subquery(latest.values("start")[:1]), year_end=Subquery(latest.values("end")[:1])
+        ).filter(year_start__lte=end, year_end__gte=start).values_list("pk", flat=True)
+    if kind == "report":
+        runs = set(models.Run.objects.filter(case__in=cases).values_list("pk", flat=True))
+        result = []
+        for report in models.ComplianceReport.objects.filter(workspace_id=workspace).only("pk", "snapshot"):
+            scope = report.snapshot.get("audit_cycle", {})
+            if ((scope.get("start") and scope.get("end") and scope["start"] <= end and scope["end"] >= start)
+                or any(entry.get("id") in runs for entry in report.snapshot.get("assessment_runs", []))
+                or any(start <= entry.get("scope", {}).get("end", "") and entry.get("scope", {}).get("start", "9999") <= end
+                       for entry in report.snapshot.get("plans", []))):
+                result.append(report.pk)
+        return result
+    raise Invalid("Unsupported audit-year record kind.")
+
+
+def filter_ids(request, kind):
+    """Optional native cycle and/or reporting-year filter, intersected when combined."""
+    period = audit_year_period(request)
+    cid = request.GET.get("audit_cycle_id")
+    if cid is None and period is None:
+        return None
+    # Keep the same native-workspace boundary as explicit cycle filtering.
+    member(request)
+    selected = year_ids(request, kind, period) if period else None
+    if cid is not None:
+        cycle = cycle_for(request, planning.uid(cid))
+        linked = active_links(cycle).filter(**{kind+"__isnull": False}).values_list(kind+"_id", flat=True)
+        selected = set(selected).intersection(linked) if selected is not None else linked
+    return selected
 
 
 def report_context(request, cid, snapshot):
@@ -328,3 +375,14 @@ def report_context(request, cid, snapshot):
     context = planning.freeze({**data(cycle), "links": sorted({r["id"]: r for r in refs}.values(), key=lambda r: r["id"]),
         "limitation": "Cycle context organises selected records; their independent reviews and legal applicability remain authoritative."})
     return cycle, context
+
+
+def observation_year(request, rows, field="created_at"):
+    """UTC year of collection request, applied before limiting history."""
+    period = audit_year_period(request)
+    if not period:
+        return rows
+    from datetime import datetime, timezone
+    year = int(request.GET["audit_year"])
+    return rows.filter(**{field+"__gte": datetime(year,1,1,tzinfo=timezone.utc),
+                          field+"__lt": datetime(year+1,1,1,tzinfo=timezone.utc)})

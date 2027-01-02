@@ -8,7 +8,7 @@ import time
 import sys
 import json
 from urllib.parse import urlsplit
-HOSTS={"ndpc.gov.ng","www.ndpc.gov.ng","cbn.gov.ng","www.cbn.gov.ng"}
+HOSTS={"ndpc.gov.ng","www.ndpc.gov.ng","cbn.gov.ng","www.cbn.gov.ng","nfiu.gov.ng","www.nfiu.gov.ng","fintrac-canafe.canada.ca","www.fintrac-canafe.canada.ca"}
 LIMIT=5*1024*1024
 
 

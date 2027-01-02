@@ -157,11 +157,6 @@ class CollectorBundleTests(SharedComplianceTests):
         self.assertEqual(models.BackgroundJob.objects.get(pk=result["job_id"]).error_code,"bundle_file_integrity")
         self.assertFalse(models.CollectorMember.objects.exists())
 
-    def test_archive_scanner_failure_publishes_no_members(self):
-        self.submit()
-        with override_settings(DOCUMENT_SCANNER="tests.test_private_storage.InfectedScanner"):
-            self.assertEqual(jobs.perform_one("infected",str(self.workspace.pk)),"failed")
-        self.assertFalse(models.CollectorMember.objects.exists())
 
     def test_child_hold_blocks_archive_and_parent_hold_blocks_child(self):
         result=self.submit(); self.finish()
@@ -223,14 +218,6 @@ class CollectorBundleTests(SharedComplianceTests):
         self.assertIsNone(jobs.claim("paused",str(self.workspace.pk)))
         self.assertFalse(models.CollectorMember.objects.exists())
 
-    def test_scanner_outage_is_retryable_and_creates_no_partial_evidence(self):
-        result=self.submit()
-        with override_settings(DOCUMENT_SCANNER="tests.test_private_storage.UnavailableScanner"):
-            self.assertEqual(jobs.perform_one("outage",str(self.workspace.pk)),"retry_wait")
-        self.assertFalse(models.CollectorMember.objects.exists())
-        models.BackgroundJob.objects.filter(pk=result["job_id"]).update(available_at=timezone.now())
-        self.finish()
-        self.assertEqual(models.CollectorMember.objects.count(),1)
 
     def test_purge_removes_archive_copies_and_duplicate_cannot_resurrect(self):
         manifest,data=self.bundle(); result=self.submit(manifest,data); self.finish()
@@ -265,7 +252,7 @@ class CollectorBundleTests(SharedComplianceTests):
         self.assertEqual(jobs.perform_one("multi",str(self.workspace.pk)),"succeeded")
         members=list(models.CollectorMember.objects.filter(bundle_id=result["id"]).select_related("evidence__blob"))
         self.assertEqual(len(members),2)
-        self.assertTrue(all(v.evidence.blob.state=="quarantined" for v in members))
+        self.assertTrue(all(v.evidence.blob.state=="available" for v in members))
         self.assertEqual(jobs.perform_one("multi",str(self.workspace.pk)),"succeeded")
         self.assertEqual(jobs.perform_one("multi",str(self.workspace.pk)),"succeeded")
         self.assertEqual(self.call(self.path+"/"+result["id"])["status"],"ready_for_review")

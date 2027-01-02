@@ -13,20 +13,11 @@ from django.core.management import call_command
 from django.test import Client, TestCase, override_settings
 
 from backend import jobs, models, private_storage, service
-from backend.scanning import ClamAVScanner, ScanUnavailable
 from .private_support import PrivateStorageTestMixin, evidence_path
 
 
-class InfectedScanner:
-    name = "fixture-infected-scanner"
-    def scan(self, path):
-        return "infected"
 
 
-class UnavailableScanner:
-    name = "fixture-unavailable-scanner"
-    def scan(self, path):
-        raise ScanUnavailable("Fixture outage")
 
 
 @override_settings(LOCAL_DEV=False)
@@ -79,7 +70,7 @@ class PrivateStorageTests(PrivateStorageTestMixin, TestCase):
         uploaded=self.upload()
         version=models.Evidence.objects.select_related("blob").get(pk=uploaded["id"])
         self.assertEqual(bytes(version.original),b"")
-        self.assertEqual(version.blob.state,"clean")
+        self.assertEqual(version.blob.state,"available")
         self.assertEqual(version.blob.workspace,str(self.workspace.pk))
         self.assertNotIn("fixture",version.blob.object_key)
         self.assertEqual(evidence_path(version.pk).read_bytes(),self.data)
@@ -101,92 +92,12 @@ class PrivateStorageTests(PrivateStorageTestMixin, TestCase):
         models.Membership.objects.filter(user=self.viewer,workspace=self.workspace).update(active=False)
         self.call(self.path+"/"+uploaded["id"]+"/original",client=self.vc,status=404)
 
-    def test_no_scanner_means_quarantined_without_parsing_or_exposing_rows(self):
-        with override_settings(DOCUMENT_SCANNER="backend.scanning.ClamAVScanner",CLAMSCAN_PATH="missing-fixture-scanner-"+uuid4().hex):
-            with patch("backend.service.extract",side_effect=AssertionError("Must not parse before clean verdict")):
-                uploaded=self.upload()
-        self.assertEqual(uploaded["status"],"quarantined")
-        version=models.Evidence.objects.select_related("blob").get(pk=uploaded["id"])
-        self.assertEqual(version.blob.state,"scan_failed")
-        self.assertEqual(models.Exhibit.objects.count(),0)
-        self.call(self.path+"/"+uploaded["id"]+"/original",status=409)
-        self.call(self.path+"/"+uploaded["id"],status=409)
-        self.call("/assessments/"+self.case+"/evaluate",{},"POST",status=409)
-        self.assertEqual(self.call("/assessments/"+self.case+"/facts/candidates")["facts"],[])
 
-    def test_infected_worker_keeps_file_blocked_and_does_not_extract(self):
-        job=self.upload(async_job=True)
-        with override_settings(DOCUMENT_SCANNER="tests.test_private_storage.InfectedScanner"):
-            with patch("backend.jobs.extract",side_effect=AssertionError("Must not parse infected file")):
-                self.assertEqual(jobs.perform_one("fixture"),"failed")
-        state=self.call("/jobs/"+job["id"])
-        self.assertEqual(state["error_code"],"quarantine_blocked")
-        self.assertFalse(state["retryable"])
-        eid=job["input"]["evidence_id"]
-        self.assertEqual(self.call(self.path+"/"+eid+"/storage")["storage"]["state"],"infected")
-        self.call(self.path+"/"+eid+"/original",status=409)
-        self.assertEqual(models.Exhibit.objects.count(),0)
 
-    def test_scanner_outage_retries_without_rejecting_original(self):
-        job=self.upload(async_job=True)
-        with override_settings(DOCUMENT_SCANNER="tests.test_private_storage.UnavailableScanner"):
-            self.assertEqual(jobs.perform_one("fixture"),"retry_wait")
-        state=self.call("/jobs/"+job["id"])
-        self.assertEqual(state["error_code"],"scanner_unavailable")
-        version=models.Evidence.objects.get(pk=job["input"]["evidence_id"])
-        self.assertNotEqual(version.status,"rejected")
-        self.assertEqual(evidence_path(version.pk).read_bytes(),self.data)
 
-    def test_explicit_quarantine_then_queued_rescan_preserves_citations_and_original(self):
-        uploaded=self.upload()
-        eid=uploaded["id"]
-        original_rows=self.call(self.path+"/"+eid)["rows"]
-        held=self.call(self.path+"/"+eid+"/quarantine",{"reason":"Investigating a security report"},"POST")
-        self.assertEqual(held["storage"]["state"],"held")
-        self.call(self.path+"/"+eid+"/original",status=409)
-        scan=self.call(self.path+"/"+eid+"/scan",{},"POST",self.rc,status=202,key="scan-request")
-        duplicate=self.call(self.path+"/"+eid+"/scan",{},"POST",self.rc,status=202,key="scan-alias")
-        self.assertEqual(scan["id"],duplicate["id"])
-        self.assertEqual(jobs.perform_one("scan-worker"),"succeeded")
-        self.assertEqual(self.call(self.path+"/"+eid)["rows"],original_rows)
-        self.assertEqual(self.call(self.path+"/"+eid+"/original",binary=True).content,self.data)
-        storage=self.call(self.path+"/"+eid+"/storage")
-        self.assertEqual([s["outcome"] for s in storage["scan_history"]],["clean","held","clean"])
-        self.assertEqual(models.Evidence.objects.count(),1)
 
-    def test_contributor_cannot_override_quarantine_or_supply_a_clean_verdict(self):
-        eid=self.upload()["id"]
-        self.call(self.path+"/"+eid+"/quarantine",{"reason":"Attempt"},"POST",self.cc,status=403)
-        self.call(self.path+"/"+eid+"/quarantine",{"reason":"Attempt"},"POST",self.rc,status=403)
-        self.call(self.path+"/"+eid+"/scan",{},"POST",self.cc,status=403)
-        self.call(self.path+"/"+eid+"/scan",{"state":"clean"},"POST",self.rc,status=400)
-        response=self.mc.post("/v1"+self.path+"/"+eid+"/quarantine",data='{"reason":"Attempt"}',
-            content_type="application/json",HTTP_X_WORKSPACE_ID=str(self.workspace.pk))
-        self.assertEqual(response.status_code,403)
 
-    def test_quarantine_change_during_scan_prevents_stale_clean_verdict(self):
-        job=self.upload(async_job=True)
-        eid=job["input"]["evidence_id"]
-        def hold_while_scanning(path):
-            self.call(self.path+"/"+eid+"/quarantine",{"reason":"New security hold"},"POST")
-            return "clean"
-        with patch("tests.private_support.CleanScanner.scan",side_effect=hold_while_scanning):
-            self.assertEqual(jobs.perform_one("fixture"),"failed")
-        version=models.Evidence.objects.select_related("blob").get(pk=eid)
-        self.assertEqual(version.blob.state,"held")
-        self.assertEqual(models.Exhibit.objects.count(),0)
-        self.assertFalse(version.blob.scans.filter(outcome="clean").exists())
 
-    def test_byte_changes_during_scan_cannot_be_released(self):
-        job=self.upload(async_job=True)
-        eid=job["input"]["evidence_id"]
-        def mutate(path):
-            Path(path).write_bytes(b"changed during scanning")
-            return "clean"
-        with patch("tests.private_support.CleanScanner.scan",side_effect=mutate):
-            self.assertEqual(jobs.perform_one("fixture"),"failed")
-        self.assertNotEqual(models.Evidence.objects.select_related("blob").get(pk=eid).blob.state,"clean")
-        self.call(self.path+"/"+eid+"/original",status=409)
 
     def test_bad_object_keys_and_tampered_files_are_blocked(self):
         eid=self.upload()["id"]
@@ -210,7 +121,7 @@ class PrivateStorageTests(PrivateStorageTestMixin, TestCase):
         with self.assertRaises(service.Missing):
             private_storage.read(a,str(self.foreign.pk))
 
-    def test_legacy_copy_preserves_original_bytes_and_rows_but_requires_scanning(self):
+    def test_legacy_copy_preserves_original_bytes_and_rows_but_requires_private_storage(self):
         eid=uuid4().hex
         version=models.Evidence.objects.create(id=eid,case_id=self.case,filename="legacy.json",seq=1,digest=service.digest(self.data),
             original=self.data,status="ready_for_review",actor="user:"+str(self.contributor.pk))
@@ -221,25 +132,10 @@ class PrivateStorageTests(PrivateStorageTestMixin, TestCase):
         self.assertEqual(json.loads(output.getvalue())["evidence"],1)
         version.refresh_from_db()
         self.assertEqual(bytes(version.original),self.data)
-        self.assertEqual(version.blob.state,"quarantined")
-        self.call(self.path+"/"+eid+"/original",status=409)
-        self.call(self.path+"/"+eid+"/scan",{},"POST",status=202)
-        self.assertEqual(jobs.perform_one("legacy-scan"),"succeeded")
+        self.assertEqual(version.blob.state,"available")
         self.assertEqual(self.call(self.path+"/"+eid+"/original",binary=True).content,self.data)
         self.assertEqual(self.call(self.path+"/"+eid)["rows"][0]["locator"],"record:1")
 
-    def test_clamav_exit_codes_and_outages_never_default_to_clean(self):
-        scanner=ClamAVScanner()
-        for code,outcome in ((0,"clean"),(1,"infected")):
-            with patch("backend.scanning.subprocess.run",return_value=SimpleNamespace(returncode=code)):
-                self.assertEqual(scanner.scan(Path("fixture")),outcome)
-        for failure in (SimpleNamespace(returncode=2),SimpleNamespace(returncode=99)):
-            with patch("backend.scanning.subprocess.run",return_value=failure):
-                with self.assertRaises(ScanUnavailable):
-                    scanner.scan(Path("fixture"))
-        with patch("backend.scanning.subprocess.run",side_effect=subprocess.TimeoutExpired("scanner",30)):
-            with self.assertRaises(ScanUnavailable):
-                scanner.scan(Path("fixture"))
 
     def test_storage_failures_do_not_leak_paths_or_commit_partial_metadata(self):
         with patch("backend.storage_backends.os.open",side_effect=PermissionError("private-host-path-secret")):
@@ -258,3 +154,41 @@ class PrivateStorageTests(PrivateStorageTestMixin, TestCase):
         models.PrivateBlob.objects.filter(pk=version.blob_id).update(workspace=str(self.foreign.pk))
         self.call(self.path+"/"+version.pk+"/original",status=404)
         self.call(self.path+"/"+version.pk+"/storage",status=404)
+
+    def test_upload_and_worker_need_no_antivirus_configuration(self):
+        with override_settings(DOCUMENT_SCANNER="nonexistent.removed.Scanner"):
+            result=self.upload(async_job=True)
+            self.assertEqual(jobs.perform_one("no-antivirus"),"succeeded")
+        version=models.Evidence.objects.select_related("blob").get(pk=result["input"]["evidence_id"])
+        self.assertEqual(version.blob.state,"available")
+        self.assertEqual(version.status,"ready_for_review")
+        self.assertEqual(models.BlobScan.objects.count(),0)
+        self.assertEqual(self.call(self.path+"/"+version.pk+"/original",binary=True).content,self.data)
+        self.assertNotIn("scan_required",self.call(self.path+"/"+version.pk+"/storage")["storage"])
+
+    def test_manual_hold_and_explicit_release_preserve_original_and_rows(self):
+        uploaded=self.upload();eid=uploaded["id"]
+        rows=self.call(self.path+"/"+eid)["rows"]
+        self.call(self.path+"/"+eid+"/quarantine",{"reason":"Manual investigation"},"POST")
+        self.call(self.path+"/"+eid+"/original",status=409)
+        self.call(self.path+"/"+eid+"/release",{"reason":"Investigation complete"},"POST",self.cc,status=403)
+        self.call(self.path+"/"+eid+"/release",{"reason":"Investigation complete"},"POST",self.mc)
+        self.assertEqual(self.call(self.path+"/"+eid)["rows"],rows)
+        self.assertEqual(self.call(self.path+"/"+eid+"/original",binary=True).content,self.data)
+
+    def test_removal_migration_releases_pending_storage_and_retires_only_scanner_work(self):
+        from importlib import import_module
+        from django.apps import apps
+        pending=private_storage.store(self.workspace.pk,b"pending","fixture")
+        held=private_storage.store(self.workspace.pk,b"held","fixture")
+        models.PrivateBlob.objects.filter(pk=pending.pk).update(state="quarantined")
+        models.PrivateBlob.objects.filter(pk=held.pk).update(state="held")
+        def job(kind,status,error):
+            return models.BackgroundJob.objects.create(workspace=self.workspace,requested_by=self.manager,execution_user=self.manager,kind=kind,status=status,error_code=error,fingerprint=uuid4().hex,payload={})
+        scan=job("scan_evidence","queued","")
+        extraction=job("extract_evidence","failed","scanner_unavailable")
+        invalid=job("extract_evidence","failed","invalid_document")
+        import_module("backend.migrations.0044_remove_antivirus_dependency").retire_antivirus(apps,None)
+        pending.refresh_from_db();held.refresh_from_db();scan.refresh_from_db();extraction.refresh_from_db();invalid.refresh_from_db()
+        self.assertEqual((pending.state,held.state),("available","held"))
+        self.assertEqual((scan.status,extraction.status,invalid.status),("cancelled","queued","failed"))

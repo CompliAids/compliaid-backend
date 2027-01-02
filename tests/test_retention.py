@@ -154,7 +154,8 @@ class RetentionTests(PrivateStorageTestMixin, TestCase):
         self.call(self.path+"/evidence/"+version.pk+"/original",status=410)
         self.assertFalse(self.call(self.path+"/evidence/"+version.pk)["content_available"])
         self.assertEqual(self.call(self.path+"/runs/"+self.run["run_id"]+"/report")["current_evidence_states"][0]["storage_state"],"purged")
-        self.call(self.path+"/evidence/"+version.pk+"/scan",{},"POST",status=410)
+        # Antivirus routes were removed; the retired endpoint remains unavailable.
+        self.call(self.path+"/evidence/"+version.pk+"/scan",{},"POST",status=404)
         self.assertEqual(self.receipt(preview)["items"][0]["status"],"complete")
         self.assertTrue(models.AccessEvent.objects.filter(operation="content_purged").exists())
 
@@ -322,7 +323,7 @@ class RetentionTests(PrivateStorageTestMixin, TestCase):
         self.queue(preview)
         jobs.perform_one("purge-worker")
         old=models.Evidence.objects.get()
-        self.call(self.path+"/evidence/"+old.pk+"/scan",{},"POST",status=410)
+        self.call(self.path+"/evidence/"+old.pk+"/scan",{},"POST",status=404)
         with self.assertRaises(service.Gone):
             private_storage.read(old.blob,str(self.workspace.pk),allow_quarantine=True)
         output=io.StringIO()

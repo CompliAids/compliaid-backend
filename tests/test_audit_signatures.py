@@ -34,7 +34,7 @@ class AuditSigningTests(PrivateStorageTestMixin,TestCase):
             m.Membership.objects.create(workspace=self.workspace,user=self.users[name],role=role)
         m.Membership.objects.create(workspace=self.foreign,user=self.users['outsider'],role='owner')
         self.case=m.Assessment.objects.create(id=uuid4().hex,workspace=str(self.workspace.pk),entity='Fictional Bank',application='Portal',environment='test',start='2026-01-01',end='2026-06-30',control='C08')
-        data=b'Fictional reviewed evidence';blob=private_storage.store(str(self.workspace.pk),data,'fixture');private_storage.scan(blob,'fixture')
+        data=b'Fictional reviewed evidence';blob=private_storage.store(str(self.workspace.pk),data,'fixture');private_storage.verify_available(blob,'fixture')
         self.evidence=m.Evidence.objects.create(id=uuid4().hex,case=self.case,filename='fictional.txt',seq=1,digest=blob.sha256,original=b'',blob=blob,status='ready_for_review',actor='user:'+str(self.users['author'].pk))
         m.Exhibit.objects.create(version=self.evidence,locator='line:1',body=data.decode())
         self.report,self.archive=self.make_report();self.base='/v1/reports/'+str(self.report.pk)

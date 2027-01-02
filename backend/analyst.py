@@ -72,11 +72,11 @@ def request_values(body):
 
 
 def retrieve(case, values):
-    """Filter by tenant, case dependencies and clean storage BEFORE ranking any text."""
+    """Filter by tenant, case dependencies and available storage BEFORE ranking any text."""
     shared_evidence.require_access(case["id"])
     versions=service.versions(queries,case["id"])
-    if not versions or any(v["status"] not in service.PROCESSED or v["storage_state"]!="clean" for v in versions):
-        raise service.Conflict("Current extracted, clean evidence is required")
+    if not versions or any(v["status"] not in service.PROCESSED or v["storage_state"] not in ("available","clean") for v in versions):
+        raise service.Conflict("Current extracted, available evidence is required")
     ids=[v["id"] for v in versions]
     private_storage.require_versions(case["id"],ids)
     shared_evidence.fresh(case["id"],ids)
@@ -200,6 +200,7 @@ def prepare(job):
     try:
         output,metrics=provider.generate(messages(bundle),generation_schema(bundle),run.manifest["provider"])
         return dict(output=resolve_output(output,bundle),metrics=metrics)
+    except provider.GenerationTimeout as exc: raise jobs.JobFailure("model_timeout",retryable=True,auto_retry=False) from exc
     except provider.Unavailable as exc: raise jobs.JobFailure("model_unavailable",retryable=True) from exc
     except provider.InvalidOutput as exc: raise jobs.JobFailure("invalid_model_output") from exc
     finally:
@@ -251,6 +252,27 @@ def serialise(run,payload=False):
     return value
 
 
+def provider_scope_supported(case):
+    return settings.ANALYST_PROVIDER != "lfm3" or (case["control"] == "C08" and case["environment"] == "test")
+
+
+@api("GET")
+def runtime_status(request,case):
+    member(request,review=True)
+    value = dict(enabled=settings.ANALYST_ENABLED, provider=settings.ANALYST_PROVIDER,
+                 scope_supported=provider_scope_supported(case), available=False,
+                 suggestion_only=True, requires_human_review=True)
+    if not value["enabled"]:
+        return dict(value, status="disabled", reason="Local AI generation is disabled.")
+    if not value["scope_supported"]:
+        return dict(value, status="unsupported_scope", reason="Experimental LFM3 generation supports C08 test assessments only.")
+    try:
+        identity = provider.identity()
+    except (provider.Unavailable, provider.InvalidOutput):
+        return dict(value, status="unavailable", reason="Local model is loading or unavailable. Check again after it is ready.")
+    return dict(value, available=True, status="ready", model=identity["model"], model_digest=identity["digest"])
+
+
 @api("POST",audit=True)
 def preview(request,case):
     member(request,review=True)
@@ -272,8 +294,10 @@ def collection(request,case):
         return dict(count=query.count(),limit=limit,offset=offset,runs=[serialise(r) for r in rows])
     body=document(request); values=request_values(body); bundle=retrieve(case,values)
     if body.get("support_sha256")!=bundle["support_sha256"]: raise service.Conflict("Preview current retrieval and supply its support_sha256")
+    if not provider_scope_supported(case) or (settings.ANALYST_PROVIDER == "lfm3" and len(bundle["sources"]) > 11):
+        raise Invalid("The experimental LFM3 provider requires a C08 test case with a supported evidence bundle")
     try: identity=provider.identity()
-    except (provider.Unavailable,provider.InvalidOutput): return JsonResponse(dict(error="Local model unavailable; install and configure the selected Ollama model first"),status=503)
+    except (provider.Unavailable,provider.InvalidOutput): return JsonResponse(dict(error="Local model unavailable; check the configured analyst provider"),status=503)
     grant=delegation.current(); factor=security.device(request.user)
     fingerprint=sha(dict(values=values,support=bundle["support_sha256"],provider=identity,prompt=PROMPT_VERSION,
         requester=request.user.pk,grant=str(grant.pk) if grant else None,grant_revision=grant.revision if grant else None,security_revision=factor.revision if factor else 0))

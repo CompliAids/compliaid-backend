@@ -8,7 +8,6 @@ from django.db import connection, transaction
 from django.db.models import F
 from django.http import JsonResponse
 from django.utils import timezone
-from django.utils.module_loading import import_string
 
 from . import incident_controls as controls, models, recovery, reporting, service
 from . import recovery_journal as journal
@@ -34,14 +33,6 @@ def probe_storage():
         failed = next((result for result in results if result.get("ok") is not True), None)
         return failed or (results[0] if len(results) == 1 else dict(ok=True, code="storage_available"))
     except Exception: return dict(ok=False,code="storage_unavailable")
-
-
-def probe_scanner():
-    try:
-        adapter = import_string(settings.DOCUMENT_SCANNER)()
-        healthy = callable(getattr(adapter,"health",None)) and adapter.health() is True
-        return dict(ok=healthy,code="scanner_available" if healthy else "scanner_probe_unavailable")
-    except Exception: return dict(ok=False,code="scanner_unavailable")
 
 
 def probe_journal():
@@ -75,7 +66,7 @@ def workers():
 
 def snapshot():
     now = timezone.now()
-    dependencies = dict(database=probe_database(),storage=probe_storage(),scanner=probe_scanner(),journal=probe_journal())
+    dependencies = dict(database=probe_database(),storage=probe_storage(),journal=probe_journal())
     if not dependencies["database"]["ok"]:
         return dict(status="degraded",observed_at=now,dependencies=dependencies,queue=None,workers=[],recovery=None,request_failures=None)
     ready = controls.ready_queryset(models.BackgroundJob.objects.filter(status__in=("queued","retry_wait"),available_at__lte=now))

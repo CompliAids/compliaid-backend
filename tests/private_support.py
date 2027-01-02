@@ -5,16 +5,6 @@ from django.test import override_settings
 from backend import private_storage
 
 
-class CleanScanner:
-    name = "fixture-clean-scanner"
-
-    def scan(self, path):
-        return "clean"
-
-    def health(self):
-        return True
-
-
 class PrivateStorageTestMixin:
     def setUp(self):
         directory = tempfile.TemporaryDirectory(prefix="private-test-", dir=Path(__file__).resolve().parents[1]/"var")
@@ -22,8 +12,7 @@ class PrivateStorageTestMixin:
         settings = override_settings(PRIVATE_DOCUMENT_ROOT=str(Path(directory.name)/"documents"),
             RECOVERY_JOURNAL_ROOT=str(Path(directory.name)/"journal"),
             RECOVERY_BACKUP_ROOT=str(Path(directory.name)/"backups"),
-            RECOVERY_RESTORE_ROOT=str(Path(directory.name)/"restores"),
-            DOCUMENT_SCANNER="tests.private_support.CleanScanner")
+            RECOVERY_RESTORE_ROOT=str(Path(directory.name)/"restores"))
         settings.enable()
         self.addCleanup(settings.disable)
         super().setUp()

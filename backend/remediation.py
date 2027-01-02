@@ -111,6 +111,10 @@ def collection(request):
         source_run__case__workspace=request.principal["workspace"])
     from .delegation import task_query
     tasks=task_query(tasks)
+    from .audit_cycles import filter_ids
+    year_cases = filter_ids(request, "assessment")
+    if year_cases is not None:
+        tasks = tasks.filter(source_run__case_id__in=year_cases)
     for field, lookup in (("assessment_id", "source_run__case_id"), ("owner_user_id", "owner_id"), ("status", "status")):
         if request.GET.get(field):
             value = request.GET[field]
@@ -170,7 +174,7 @@ def submit(request, tid):
         raise Invalid("Retest assessment must have the same entity, application, environment and control, with an equal or later start date.")
     evidence = service.versions(queries, case_id)
     ids = [v["id"] for v in evidence]
-    if body.get("evidence_versions") != ids or any(v["status"] not in service.PROCESSED or v["storage_state"] != "clean" for v in evidence):
+    if body.get("evidence_versions") != ids or any(v["status"] not in service.PROCESSED or v["storage_state"] not in ("available","clean") for v in evidence):
         raise service.Conflict("Submit the exact current evidence_versions, wait for processing and replace rejected uploads first.")
     baseline = {v["id"] for v in json.loads(task.source_run.snapshot)["evidence"]}
     if not set(ids) - baseline:
@@ -299,12 +303,14 @@ def review(request, tid, sid):
         if not request.user.is_authenticated or body.get("acknowledge_trigger_review") is not True or (task.source_run.case.requirement_key=="dpia_risk" and body.get("acknowledge_risk_review") is not True):
             raise Invalid("C03 fixes require named human trigger review and, for risk requirements, acknowledge_risk_review")
         reason="[Human C03 trigger/risk fix review acknowledged] "+reason
-    if user["actor"] == submission.submitted_by:
+    owner_review = request.user.is_authenticated and models.Membership.objects.filter(
+        workspace_id=user["workspace"], user=request.user, role="owner", active=True).exists()
+    if user["actor"] == submission.submitted_by and not owner_review:
         raise PermissionError("A different reviewer must review the owner's fix.")
     if outcome == "accept":
         same_evidence(task, submission)
         baseline = {v["id"] for v in json.loads(task.source_run.snapshot)["evidence"]}
-        if any(v["actor"] == user["actor"] for v in versions(task, submission) if v["id"] not in baseline):
+        if not owner_review and any(v["actor"] == user["actor"] for v in versions(task, submission) if v["id"] not in baseline):
             raise PermissionError("The fix evidence uploader cannot approve their own evidence.")
         result = models.RemediationRetest.objects.select_related("run").filter(submission=submission).first()
         if not result or not result.resolved:

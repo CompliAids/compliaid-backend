@@ -90,8 +90,6 @@ def fence(row):
     models.JobAttempt.objects.filter(job__in=pending,outcome="running").update(outcome="cancelled",error_code="access_revoked",finished_at=now)
     count=pending.update(status="cancelled",retryable=False,error_code="access_revoked",lease_token=None,lease_until=None,finished_at=now,updated_at=now)
     models.Evidence.objects.filter(pk__in=eids).exclude(status__in=service.PROCESSED|{"purging","purged"}).update(status="processing_cancelled",issue="Delegated access revoked")
-    models.PrivateBlob.objects.filter(pk__in=models.Evidence.objects.filter(pk__in=eids).values("blob_id"),state="scanning").update(
-        state="quarantined",scan_token=None,scan_revision=F("scan_revision")+1)
     return count
 
 

@@ -80,7 +80,7 @@ class RemediationTests(PrivateStorageTestMixin, TestCase):
     def task(self, kind="decision", generic=False, client=None, status=200, **overrides):
         indices = [i for i,g in enumerate(self.source["missing_evidence"]) if g["kind"] == kind and
                    (bool(g["citations"]) != generic or kind != "decision")]
-        body = dict(owner_user_id=self.owner.pk, due_date="2026-07-15", gap_indices=indices[:1], **overrides)
+        body = {"owner_user_id": self.owner.pk, "due_date": "2026-07-15", "gap_indices": indices[:1], **overrides}
         result = self.call("/assessments/"+self.cid+"/runs/"+self.source["run_id"]+"/tasks", body,
                            "POST", client=client, status=status)
         return result["tasks"][0] if status == 200 and result["tasks"] else result
@@ -228,6 +228,7 @@ class RemediationTests(PrivateStorageTestMixin, TestCase):
         self.assertEqual(models.Run.objects.get(pk=self.source["run_id"]).snapshot, self.original_snapshot)
 
     def test_wrong_scope_submission_and_self_approval_are_rejected(self):
+        models.Membership.objects.filter(user=self.reviewer, workspace=self.workspace).update(role="reviewer")
         task = self.task()
         cid = self.call("/assessments", {**self.scope,"application":"Other App"}, "POST", self.oc)["id"]
         self.upload([{**f,"application":"Other App"} for f in self.complete()], cid=cid)
@@ -237,6 +238,16 @@ class RemediationTests(PrivateStorageTestMixin, TestCase):
         self.review(task, status=403)  # Reviewer uploaded the replacement evidence.
         models.Membership.objects.filter(user=self.owner, workspace=self.workspace).update(role="reviewer")
         self.review(task, client=self.oc, status=403)  # Owner submitted this fix.
+
+    def test_workspace_owner_can_review_own_fix_only_after_successful_retest(self):
+        task = self.task(owner_user_id=self.reviewer.pk)
+        self.upload(self.complete(), client=self.rc)
+        task = self.submit(task, client=self.rc)
+        self.review(task, status=409)
+        task = self.retest(task, self.evaluate()["confirmation_input"])
+        closed = self.review(task)
+        self.assertEqual(closed["status"], "closed")
+        self.assertEqual(closed["submissions"][-1]["review"]["reviewed_by"], "user:"+str(self.reviewer.pk))
 
     def test_dropping_baseline_pair_does_not_resolve_decision_gap(self):
         task = self.task()

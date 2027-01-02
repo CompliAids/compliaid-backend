@@ -192,7 +192,7 @@ class AuditorWorkflowTests(SigningFixture):
         self.workflow();row,_=self.declaration();self.ext('/deliverables/'+row['id']+'/content',b'Fictional filing receipt','PUT',status=202)
         m.AccessGrant.objects.filter(pk=self.offer_record['grant']['id']).update(status='revoked',revoked_at=timezone.now())
         self.assertEqual(jobs.perform_one('auditor-tests',self.workspace.pk),'failed')
-        self.assertEqual(m.AuditorDeliverable.objects.get(pk=row['id']).blob.state,'quarantined')
+        self.assertEqual(m.AuditorDeliverable.objects.get(pk=row['id']).blob.state,'available')
 
     def test_absence_declarations_return_manifest_and_filing_remain_separate(self):
         self.workflow()
@@ -233,7 +233,7 @@ class AuditorWorkflowTests(SigningFixture):
         preview=retention.manifest(str(self.workspace.pk),dict(evidence_ids=[],export_ids=[row['id']]))
         target=next(t for t in preview['targets'] if t['target_id']==row['id'])
         self.assertEqual(target['kind'],'auditor_deliverable');self.assertIn(str(self.report.pk),target['references']['report_ids'])
-        self.call(self.ap+'/deliverables/'+row['id']+'/scan',dict(base_revision=self.get()['revision'],action='hold',reason='Customer security hold'),'POST')
+        self.call(self.ap+'/deliverables/'+row['id']+'/security',dict(base_revision=self.get()['revision'],action='hold',reason='Customer security hold'),'POST')
         self.ext('/deliverables/'+row['id']+'/download',status=409)
 
     def sealed_returns(self):
@@ -312,7 +312,7 @@ class AuditorWorkflowTests(SigningFixture):
         self.workflow();row=self.returned();self.accept_return(row)
         m.AuditorDeliverable.objects.filter(pk=row['id']).update(content_status='recovery_review')
         self.ext('/deliverables/'+row['id']+'/download',status=409)
-        self.call(self.ap+'/deliverables/'+row['id']+'/scan',dict(base_revision=self.get()['revision'],action='rescan',reason='Explicit post-restore security review'),'POST')
+        self.call(self.ap+'/deliverables/'+row['id']+'/security',dict(base_revision=self.get()['revision'],action='release',reason='Explicit post-restore security review'),'POST')
         self.assertEqual(jobs.perform_one('auditor-tests',self.workspace.pk),'succeeded')
         restored=m.AuditorDeliverable.objects.get(pk=row['id'])
         self.assertEqual(auditor.outcome(restored),'returned')
@@ -327,11 +327,10 @@ class AuditorWorkflowTests(SigningFixture):
         self.assertFalse(incident_controls.ready_queryset(m.BackgroundJob.objects.filter(pk=job.pk)).exists())
         job.status='running';job.save()
         blob=m.AuditorDeliverable.objects.get(pk=row['id']).blob
-        blob.state='scanning';blob.save()
+        blob.state='available';blob.save()
         result=incident_controls.fence_running(str(self.workspace.pk),'uploads')
         self.assertEqual(result['running_jobs_fenced'],1)
-        self.assertEqual(result['scans_fenced'],1)
-        blob.refresh_from_db();self.assertEqual(blob.state,'quarantined')
+        blob.refresh_from_db();self.assertEqual(blob.state,'available')
 
     def test_advisory_deadline_reminders_are_opt_out_aware_and_deduplicated(self):
         self.workflow();rec=self.recommendation();self.triage(rec)

@@ -2,7 +2,7 @@
 
 The Django backend has a durable database queue for evidence extraction, explicit security scans, confirmed-fact assessments and approved audit-pack generation. Job state, pinned inputs, attempts and results survive worker/server restarts. It uses the existing SQLite database and IMMEDIATE transactions; no additional broker or Python dependency is required.
 
-The [private-storage quarantine gate](PRIVATE_STORAGE_API.md) now applies before extraction/publication and downloads. Configure the scanner in both API and worker environments; no scanner means no release. Explicit scan jobs use `scan_evidence`, and scanner outages report `scanner_unavailable`. New evidence originals and generated ZIPs are stored privately rather than in database binary columns.
+The [private-storage integrity boundary](PRIVATE_STORAGE_API.md) applies before extraction/publication and downloads. No antivirus service or scan job is required. New evidence originals and generated ZIPs are stored privately rather than in database binary columns.
 
 This release is API-only. Existing synchronous APIs remain available, and the combined manual testing round remains deferred.
 
@@ -148,7 +148,7 @@ Database constraints deduplicate jobs by workspace, operation and pinned-input f
 
 Claims commit quickly. Heavy extraction/archive preparation runs outside the database write transaction. Result publication checks the current lease, executor permissions and pinned inputs inside an atomic transaction. If the lease expires during publication, the transaction rolls back. A stale worker cannot commit results after cancellation, expiry or reassignment to another attempt.
 
-Every worker poll recovers expired leases before claiming ready jobs. Recovery records `lease_expired` in the interrupted attempt and makes another attempt eligible, or marks the job failed when its budget is exhausted. Recovery/claiming are scoped when `--workspace` is supplied. Workers do not heartbeat/extend leases in this release; choose a lease long enough for the bounded work. For `extract_evidence`, `scan_evidence` and `collector_intake`, the claim uses at least `DOCUMENT_SCAN_TIMEOUT + 60` seconds (180 seconds with defaults), or the requested lease if longer. The extra minute allows parsing/publication after scanning; expensive processing may require a longer operator-selected lease. A too-short lease causes safe retries/discarded results, not partial publication.
+Every worker poll recovers expired leases before claiming ready jobs. Recovery records `lease_expired` in the interrupted attempt and makes another attempt eligible, or marks the job failed when its budget is exhausted. Recovery/claiming are scoped when `--workspace` is supplied. Workers do not heartbeat/extend leases in this release; choose a lease long enough for the bounded work. Use a worker lease appropriate to the bounded document extraction and publication work. A too-short lease causes safe retries/discarded results, not partial publication.
 
 ## Status, health and compatibility
 

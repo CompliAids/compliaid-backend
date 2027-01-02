@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 from secrets import token_urlsafe
 from cryptography.fernet import Fernet
-from .security_config import trusted_networks, csrf_origins, bounded_integer, clamd_endpoint
+from .security_config import trusted_networks, csrf_origins, bounded_integer
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 AUDIT_PDF_FONT_PATH = os.environ.get('AUDIT_PDF_FONT_PATH','')
@@ -36,8 +36,8 @@ TRUSTED_PROXY_NETWORKS = trusted_networks(os.environ.get("COMPLIANCE_TRUSTED_PRO
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https") if TRUSTED_PROXY_ENABLED else None
 USE_X_FORWARDED_HOST = False
 CSRF_TRUSTED_ORIGINS = csrf_origins(os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", ""), SECURITY_PRODUCTION)
-MIDDLEWARE = ["backend.proxy.TrustedProxyMiddleware", "backend.operational_middleware.RequestLogMiddleware", "django.middleware.security.SecurityMiddleware", "django.contrib.sessions.middleware.SessionMiddleware",
-              "django.contrib.auth.middleware.AuthenticationMiddleware", "backend.security_middleware.SecurityMiddleware", "backend.middleware.WorkspaceMiddleware"]
+MIDDLEWARE = ["backend.proxy.TrustedProxyMiddleware", "backend.operational_middleware.RequestLogMiddleware", "django.middleware.security.SecurityMiddleware", "django.middleware.clickjacking.XFrameOptionsMiddleware", "django.contrib.sessions.middleware.SessionMiddleware",
+              "django.contrib.auth.middleware.AuthenticationMiddleware", "django.middleware.csrf.CsrfViewMiddleware", "backend.security_middleware.SecurityMiddleware", "backend.middleware.WorkspaceMiddleware"]
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
@@ -65,19 +65,10 @@ MONITOR_BACKUP_HOURS = int(os.environ.get("MONITOR_BACKUP_HOURS","24"))
 MONITOR_RECOVERY_DAYS = int(os.environ.get("MONITOR_RECOVERY_DAYS","7"))
 MONITOR_MIN_FREE_BYTES = int(os.environ.get("MONITOR_MIN_FREE_BYTES",str(100*1024*1024)))
 MONITOR_ERROR_THRESHOLD = int(os.environ.get("MONITOR_ERROR_THRESHOLD","5"))
-MONITOR_SCANNER_TIMEOUT = bounded_integer("MONITOR_SCANNER_TIMEOUT",os.environ.get("MONITOR_SCANNER_TIMEOUT","5"),60)
 LOGGING = {"version":1,"disable_existing_loggers":False,
     "handlers":{"operations":{"class":"logging.StreamHandler"}},
     "loggers":{"compliance.operations":{"handlers":["operations"],"level":"INFO","propagate":False}}}
-DOCUMENT_SCANNER = os.environ.get("DOCUMENT_SCANNER", "backend.scanning.ClamAVScanner")
 DOCUMENT_OCR_EXECUTABLE = os.environ.get("DOCUMENT_OCR_EXECUTABLE", "")
-CLAMSCAN_PATH = os.environ.get("CLAMSCAN_PATH", "clamscan")
-DOCUMENT_SCAN_TIMEOUT = bounded_integer("DOCUMENT_SCAN_TIMEOUT",os.environ.get("DOCUMENT_SCAN_TIMEOUT", "120"),600)
-CLAMSCAN_HEALTH_TIMEOUT = bounded_integer("CLAMSCAN_HEALTH_TIMEOUT",os.environ.get("CLAMSCAN_HEALTH_TIMEOUT","90"),600)
-CLAMSCAN_HEALTH_CACHE_SECONDS = bounded_integer("CLAMSCAN_HEALTH_CACHE_SECONDS",os.environ.get("CLAMSCAN_HEALTH_CACHE_SECONDS","15"),60)
-CLAMD_CONNECT_TIMEOUT = bounded_integer("CLAMD_CONNECT_TIMEOUT",os.environ.get("CLAMD_CONNECT_TIMEOUT","3"),30)
-CLAMD_PORT = bounded_integer("CLAMD_PORT",os.environ.get("CLAMD_PORT","3310"),65535)
-CLAMD_HOST,CLAMD_SOCKET = clamd_endpoint(os.environ.get("CLAMD_HOST","127.0.0.1"),os.environ.get("CLAMD_SOCKET",""))
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME":"django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME":"django.contrib.auth.password_validation.MinimumLengthValidator"},
@@ -131,3 +122,6 @@ ANALYST_MODEL = os.environ.get("ANALYST_MODEL","qwen3:1.7b")
 ANALYST_TIMEOUT_SECONDS = min(300,max(5,int(os.environ.get("ANALYST_TIMEOUT_SECONDS","60"))))
 ANALYST_CONTEXT_TOKENS = min(8192,max(2048,int(os.environ.get("ANALYST_CONTEXT_TOKENS","4096"))))
 ANALYST_OUTPUT_TOKENS = min(1200,max(256,int(os.environ.get("ANALYST_OUTPUT_TOKENS","768"))))
+ANALYST_PROVIDER = os.environ.get("ANALYST_PROVIDER", "ollama")
+LFM3_PORT = os.environ.get("LFM3_PORT", "18765")
+LFM3_SECRET = os.environ.get("LFM3_SECRET", "")

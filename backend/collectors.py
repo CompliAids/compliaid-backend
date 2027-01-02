@@ -45,12 +45,12 @@ def serialise(bundle):
             evidence_url=f"/v1/assessments/{bundle.case_id}/evidence/{v.pk}",
             job_id=str(v.processing_job.pk)))
     if parent.status in ("purging","purged"): state=parent.status
-    elif not parent.blob_id or parent.blob.state not in ("clean",): state="quarantined"
+    elif not parent.blob_id or parent.blob.state not in ("available","clean"): state="quarantined"
     elif bundle.job.status!="succeeded": state=bundle.job.status
     elif any(v["status"] in ("purged","purging") for v in members): state="content_unavailable"
     elif any(v["superseded"] for v in members): state="source_superseded"
     elif any(v["storage_state"] in ("held","infected","scan_failed") or v["status"] in ("rejected","processing_failed") for v in members): state="attention_required"
-    elif members and all(v["status"] in service.PROCESSED and v["storage_state"]=="clean" for v in members): state="ready_for_review"
+    elif members and all(v["status"] in service.PROCESSED and v["storage_state"] in ("available","clean") for v in members): state="ready_for_review"
     else: state="processing"
     return dict(id=str(bundle.pk),bundle_id=str(bundle.external_id),protocol=bundle.protocol,status=state,
         archive_evidence_id=parent.pk,archive_sha256=parent.digest,archive_storage_state=parent.blob.state if parent.blob_id else "unavailable",
@@ -100,7 +100,7 @@ def collection(request,case):
     preview_sha=fmt.digest(request.headers.get("X-Preview-SHA256"))
     data=request.body
     if not 0<len(data)<=LIMIT or service.digest(data)!=declared: raise Invalid("Archive size or SHA-256 differs from the approved upload")
-    # Reconstruct the stateless preview receipt. Actual manifest/bytes are checked after scanning.
+    # Reconstruct the stateless preview receipt. Actual manifest/bytes are verified before extraction.
     snapshot=dict(protocol=fmt.VERSION,bundle_id=external,workspace_id=case["workspace"],assessment_id=case["id"],
         manifest_sha256=manifest_sha,archive_sha256=declared,archive_size=len(data),scope_sha256=case_scope_sha(case))
     if service.digest(service.canonical(snapshot).encode())!=preview_sha: raise service.Conflict("Preview no longer matches this archive and assessment")
@@ -147,9 +147,9 @@ def prepare(job):
     bundle,case,version=inputs(job)
     # Validate the outer object before members exist; public family release is
     # deliberately stricter and would deadlock this initial intake step.
-    private_storage.scan(version.blob,"user:"+str(job.execution_user_id))
+    private_storage.verify_available(version.blob,"user:"+str(job.execution_user_id))
     version.refresh_from_db()
-    if not private_storage.basic_released(version): raise jobs.JobFailure("quarantine_blocked")
+    if not private_storage.basic_released(version): raise jobs.JobFailure("document_unavailable")
     try:
         manifest,files=fmt.parse(private_storage.evidence_bytes(version,str(job.workspace_id),allow_quarantine=True),case)
         if manifest["bundle_id"]!=str(bundle.external_id) or service.digest(service.canonical(manifest).encode())!=bundle.manifest_sha256:
@@ -160,7 +160,7 @@ def prepare(job):
 
 def publish(job,prepared):
     bundle,case,version=inputs(job)
-    if version.blob.state!="clean": raise jobs.JobFailure("quarantine_blocked")
+    if version.blob.state not in ("available","clean"): raise jobs.JobFailure("document_unavailable")
     if prepared is None: raise jobs.JobFailure("missing_prepared_result")
     # Revalidate the immutable archive, avoiding trust in any mutable prepared dictionary.
     checked=prepare(job)

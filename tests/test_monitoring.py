@@ -78,24 +78,13 @@ class MonitoringTests(PrivateStorageTestMixin,TestCase):
         self.assertEqual(response["Cache-Control"],"private, no-store")
         self.assertEqual(client.post("/health/live").status_code,405)
 
-    def test_readiness_degrades_when_scanner_storage_or_journal_fails(self):
-        for probe in ("probe_scanner","probe_storage","probe_journal","probe_database"):
+    def test_readiness_degrades_when_storage_or_journal_fails(self):
+        for probe in ("probe_storage","probe_journal","probe_database"):
             with patch("backend.monitoring."+probe,return_value=dict(ok=False,code="probe_unavailable")):
                 response=Client(HTTP_HOST="localhost").get("/health/ready")
                 self.assertEqual((response.status_code,response.json()),(503,dict(status="degraded")))
         self.assertFalse(models.RequestFailure.objects.exists())
 
-    @override_settings(CLAMSCAN_HEALTH_CACHE_SECONDS=0)
-    def test_scanner_health_uses_adapter_and_timeout_without_customer_data(self):
-        from backend.scanning import ClamAVScanner
-        with patch("backend.scanning.subprocess.run") as process:
-            process.return_value.returncode=0
-            self.assertTrue(ClamAVScanner().health())
-            self.assertIn("probe.txt",process.call_args.args[0][-1])
-            self.assertEqual(process.call_args.kwargs["timeout"],settings.CLAMSCAN_HEALTH_TIMEOUT)
-        with patch("backend.scanning.subprocess.run",side_effect=OSError("SECRET PATH")):
-            with override_settings(DOCUMENT_SCANNER="backend.scanning.ClamAVScanner"):
-                self.assertFalse(monitoring.probe_scanner()["ok"])
 
     def test_pause_revision_history_and_recovery_journal(self):
         before=self.call("/v1/operations/controls/jobs")
@@ -156,14 +145,13 @@ class MonitoringTests(PrivateStorageTestMixin,TestCase):
     def test_pause_fences_running_worker_and_late_publication_even_after_resume(self):
         job=self.job("extract_evidence")
         claimed=jobs.claim("fixture")
-        self.blob.state="scanning"; self.blob.scan_token=uuid4(); self.blob.save()
         result=self.switch("jobs")
         self.assertEqual(result["history"][0]["effects"]["running_jobs_fenced"],1)
         self.switch(paused=False,revision=1)
         self.assertFalse(jobs.complete(job.pk,claimed.lease_token,("extracted",[("line:1","late")])) )
         self.blob.refresh_from_db(); job.refresh_from_db()
         self.assertEqual((job.status,job.retryable),("cancelled",True))
-        self.assertEqual(self.blob.state,"quarantined"); self.assertIsNone(self.blob.scan_token)
+        self.assertEqual(self.blob.state,"available"); self.assertIsNone(self.blob.scan_token)
         self.assertFalse(models.Exhibit.objects.exists())
 
     def test_journal_failure_rolls_back_pause_and_worker_fencing(self):
@@ -214,15 +202,15 @@ class MonitoringTests(PrivateStorageTestMixin,TestCase):
         self.assertEqual(monitoring.snapshot()["queue"]["workspaces_without_watch_worker"],[])
 
     def test_alert_acknowledgement_resolution_and_reopening_episode(self):
-        with patch("backend.monitoring.probe_scanner",return_value=dict(ok=False,code="scanner_unavailable")):
+        with patch("backend.monitoring.probe_storage",return_value=dict(ok=False,code="storage_unavailable")):
             monitoring.refresh_alerts(); monitoring.refresh_alerts()
-        alert=models.OperationalAlert.objects.get(code="scanner_unavailable")
+        alert=models.OperationalAlert.objects.get(code="storage_unavailable")
         self.assertEqual(alert.history.count(),1)
         self.call(f"/v1/operations/alerts/{alert.pk}",dict(episode=1,reason="Investigating scanner outage"),"POST")
         self.assertEqual(models.OperationalAlert.objects.get(pk=alert.pk).status,"acknowledged")
         monitoring.refresh_alerts()
         alert.refresh_from_db(); self.assertEqual(alert.status,"resolved")
-        with patch("backend.monitoring.probe_scanner",return_value=dict(ok=False,code="scanner_unavailable")):
+        with patch("backend.monitoring.probe_storage",return_value=dict(ok=False,code="storage_unavailable")):
             monitoring.refresh_alerts()
         alert.refresh_from_db(); self.assertEqual((alert.status,alert.episode),("open",2))
         self.call(f"/v1/operations/alerts/{alert.pk}",dict(episode=1,reason="Stale acknowledgement"),"POST",status=409)

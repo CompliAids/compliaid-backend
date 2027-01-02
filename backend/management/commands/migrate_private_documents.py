@@ -7,7 +7,7 @@ from backend import models, private_storage
 
 
 class Command(BaseCommand):
-    help = "Copy legacy evidence and audit ZIPs to private storage; originals remain in the database. Evidence is quarantined."
+    help = "Copy legacy evidence and audit ZIPs to private storage; originals remain in the database. Evidence is integrity-checked before processing."
 
     def add_arguments(self, parser):
         parser.add_argument("--workspace", type=UUID)

@@ -209,7 +209,7 @@ def ensure_shareable(row):
 
 
 def check_evidence(version,verify_bytes=True):
-    # Scanner transitions update the database, not every caller's cached FK.
+    # Document holds update the database, not every caller's cached FK.
     # Always use the current storage state for either release or denial.
     version=m.Evidence.objects.select_related('case','blob').get(pk=version.pk,case__workspace=version.case.workspace)
     if verify_bytes:

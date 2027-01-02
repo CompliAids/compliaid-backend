@@ -78,10 +78,4 @@ def fence_running(scope, service_name):
         row.save()
     models.Evidence.objects.filter(pk__in=evidence_ids).exclude(status__in=service.PROCESSED | {"purging","purged"}).update(
         status="processing_paused",issue="Processing paused by incident control")
-    blobs = models.Evidence.objects.filter(pk__in=evidence_ids).values_list("blob_id",flat=True)
-    scans = models.PrivateBlob.objects.filter(pk__in=blobs,state="scanning").update(
-        state="quarantined",scan_token=None,scan_revision=F("scan_revision")+1)
-    returned_blobs=models.AuditorDeliverable.objects.filter(job_id__in=[r.pk for r in rows if r.kind=='auditor_deliverable']).values_list('blob_id',flat=True)
-    scans+=models.PrivateBlob.objects.filter(pk__in=returned_blobs,state='scanning').update(
-        state='quarantined',scan_token=None,scan_revision=F('scan_revision')+1)
-    return dict(running_jobs_fenced=len(rows),scans_fenced=scans,queued_jobs_preserved=True)
+    return dict(running_jobs_fenced=len(rows),queued_jobs_preserved=True)

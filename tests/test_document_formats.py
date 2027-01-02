@@ -160,7 +160,7 @@ class DocumentFormatAPITests(CycleFixture,TestCase):
 
     def test_quarantine_blocks_new_format_extraction(self):
         self.upload("policy.docx",docx())
-        with patch("backend.private_storage.ensure_clean",side_effect=service.Conflict("Fictional hold")),patch("backend.jobs.extract") as parse:
+        with patch("backend.private_storage.ensure_available",side_effect=service.Conflict("Fictional hold")),patch("backend.jobs.extract") as parse:
             jobs.perform_one("formats-test",self.workspace.pk)
             parse.assert_not_called()
         self.assertFalse(models.EvidenceExtraction.objects.exists())

@@ -13,9 +13,8 @@ This phase provides API-only dependency checks, worker observations, durable ope
 
 Operator routes require an active, email-verified Django **superuser**, authenticated through the existing session API. Workspace ownership alone grants no platform access. These routes do not require `X-Workspace-ID`. Writes require the session cookie and `X-CSRFToken`. Responses are private/no-store and include `X-Request-ID`.
 
-Readiness probes the database, temporary private-storage write/read/fsync, free disk space, configured scanner and independent recovery journal. Public responses hide details and tenant identifiers. Database outages return degraded status without claiming an alert row was saved. Expected readiness 503 responses do not count toward application error spikes.
+Readiness probes the database, temporary private-storage write/read/fsync, free disk space and independent recovery journal. Public responses hide details and tenant identifiers. Database outages return degraded status without claiming an alert row was saved. Expected readiness 503 responses do not count toward application error spikes.
 
-Scanner adapters must explicitly implement `health()` returning `True`. ClamAV performs a bounded scan of a generated probe, exercising the executable and definitions without scanning customer evidence or releasing quarantine. Missing binaries/definitions or an adapter without a health probe are reported unavailable.
 
 Ready queued work requires coverage from a fresh global or matching workspace `--watch` worker. Intentionally paused work is excluded from this demand calculation. An empty queue does not imply a worker is running. Backup-age and processing-history warnings are alerts rather than additional readiness failures.
 
@@ -109,9 +108,7 @@ Configure positive deployment values:
 | `MONITOR_RECOVERY_DAYS` | 7 days |
 | `MONITOR_MIN_FREE_BYTES` | 104857600 (100 MiB) |
 | `MONITOR_ERROR_THRESHOLD` | 5 application 5xx responses in five minutes |
-| `MONITOR_SCANNER_TIMEOUT` | 5 seconds, clamd total readiness budget (maximum 60) |
 
-Probe intervals should accommodate the selected adapter. Clamd readiness requires both PING/PONG and a harmless streamed scan within one deadline. Standalone clamscan readiness has its own `CLAMSCAN_HEALTH_TIMEOUT` (90 seconds), with a process-local 15-second readiness cache and one cold probe at a time. Upload verdicts are never cached. Use the daemon adapter for short readiness budgets; liveness remains separate. See [scanner configuration](SCANNER_CONFIGURATION.md). Recovery recency reports recorded successful operations; it does not replace fresh [backup/restore integrity checks](RECOVERY_API.md). Migration leaves existing workspaces active and all incident controls unpaused.
 
 ## Automated checks
 

@@ -1,4 +1,4 @@
-"""Scoped quarantine metadata, explicit holds and queued scanner checks."""
+"""Private document metadata and explicit manual holds."""
 from django.utils import timezone
 from . import jobs, models, private_storage, service, workspaces
 from .evidence import string
@@ -18,9 +18,8 @@ def detail(request, case, eid):
     version=shared_version(case["id"],eid,historical=True)
     result = dict(evidence_id=eid, storage=private_storage.metadata(version.blob))
     if version.status in ("purging", "purged"):
-        result["storage"].update(state=version.status, scan_required=False, purged_at=version.purged_at)
-    result["scan_history"] = [] if not version.blob_id else list(version.blob.scans.order_by("id").values(
-        "revision", "sha256", "outcome", "scanner", "actor", "reason", "created_at"))
+        result["storage"].update(state=version.status, purged_at=version.purged_at)
+    result["manual_hold_history"]=[] if not version.blob_id else list(version.blob.scans.filter(scanner__in=["manual-hold","manual-release"]).order_by("id").values("outcome","actor","reason","created_at"))
     return result
 
 
@@ -28,33 +27,26 @@ def detail(request, case, eid):
 def hold(request, case, eid):
     row = jobs.member(request, review=True)
     workspaces.manager(request.user, row.workspace_id)
-    reason = string(document(request).get("reason"), "quarantine reason", 2000)
+    reason = string(document(request).get("reason"), "hold reason", 2000)
     version = version_for(case, eid)
     blob = private_storage.attach_evidence(version)
     blob.state, blob.scan_revision, blob.scan_token = "held", blob.scan_revision+1, None
     blob.save(update_fields=["state", "scan_revision", "scan_token"])
-    models.BlobScan.objects.create(blob=blob, revision=blob.scan_revision, sha256=blob.sha256, outcome="held",
-        scanner="manual-hold", actor=request.principal["actor"], reason=reason)
+    models.BlobScan.objects.create(blob=blob,revision=blob.scan_revision,sha256=blob.sha256,outcome="held",scanner="manual-hold",actor=request.principal["actor"],reason=reason)
     models.AccessEvent.objects.create(workspace=case["workspace"], actor=request.principal["actor"], case_id=case["id"],
         resource="documents/"+str(blob.pk), operation="quarantined")
     return dict(evidence_id=eid, storage=private_storage.metadata(blob))
 
 
 @api("POST")
-def scan(request, case, eid):
-    row = jobs.member(request, review=True)
-    if document(request):
-        from .evidence import Invalid
-        raise Invalid("Send an empty JSON object; scanner verdicts cannot be supplied by callers.")
-    version = version_for(case, eid)
-    blob = private_storage.attach_evidence(version)
-    signature = service.digest(service.canonical(dict(kind="scan_evidence", case_id=case["id"], evidence_id=eid)).encode())
-    key, previous = jobs.replay(request, row, signature)
-    if previous:
-        return jobs.response(previous)
-    if blob.state in ("clean", "held", "infected"):
-        blob.scan_revision += 1
-        blob.state, blob.scan_token = "quarantined", None
-        blob.save(update_fields=["scan_revision", "state", "scan_token"])
-    payload = dict(case_id=case["id"], evidence_id=eid, digest=version.digest, scan_revision=blob.scan_revision)
-    return jobs.enqueue(request, row, "scan_evidence", payload, signature, key)
+def release(request,case,eid):
+    row=jobs.member(request,review=True)
+    workspaces.manager(request.user,row.workspace_id)
+    reason=string(document(request).get("reason"),"release reason",2000)
+    version=version_for(case,eid);blob=private_storage.attach_evidence(version)
+    if blob.state!="held": raise service.Conflict("Document is not on a manual hold")
+    private_storage.verified_bytes(blob,case["workspace"])
+    blob.state="available";blob.scan_revision+=1;blob.save(update_fields=["state","scan_revision"])
+    models.BlobScan.objects.create(blob=blob,revision=blob.scan_revision,sha256=blob.sha256,outcome="available",scanner="manual-release",actor=request.principal["actor"],reason=reason)
+    models.AccessEvent.objects.create(workspace=case["workspace"],actor=request.principal["actor"],case_id=case["id"],resource="documents/"+str(blob.pk),operation="hold_released")
+    return dict(evidence_id=eid,storage=private_storage.metadata(blob))

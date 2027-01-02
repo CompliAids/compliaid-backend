@@ -57,7 +57,7 @@ class BulkIntakeTests(CycleFixture, TestCase):
         self.assertEqual(intake["counts"], {"waiting_upload": 2, "rejected": 1})
         item = next(i for i in intake["items"] if i["client_ref"] == "file1")
         accepted = self.upload_item(item)
-        self.assertEqual(accepted["storage_state"], "quarantined")
+        self.assertEqual(accepted["storage_state"], "available")
         self.assertEqual(accepted["state"], "processing")
         rejected = next(i for i in intake["items"] if i["client_ref"] == "unsupported")
         self.upload_item(rejected, status=409)
@@ -249,18 +249,6 @@ class BulkIntakeTests(CycleFixture, TestCase):
         self.assertNotEqual(updated["evidence_id"], item["evidence_id"])
         self.assertEqual(self.detail(first)["items"][0]["evidence_id"], item["evidence_id"])
 
-    def test_scanner_unavailability_retains_quarantine_and_existing_job_retries(self):
-        from backend.scanning import ScanUnavailable
-        intake = self.create_intake()
-        item = self.upload_item(intake["items"][0])
-        with patch("backend.private_storage.ensure_clean", side_effect=ScanUnavailable("Fictional scanner outage")):
-            self.assertEqual(jobs.perform_one("bulk-test", self.workspace.pk), "retry_wait")
-        state = self.detail(intake)["items"][0]
-        self.assertEqual(state["storage_state"], "quarantined")
-        self.assertEqual(state["job_error_code"], "scanner_unavailable")
-        self.assertEqual(m.Exhibit.objects.filter(version_id=item["evidence_id"]).count(), 0)
-        current = self.refresh_item(intake, item)
-        self.review_item(intake, current, status=409)
 
     def test_report_annex_only_captures_selected_file_provenance_and_review_actors(self):
         from backend import record_coverage

@@ -1,5 +1,7 @@
 # Local regulatory library, evidence and assessments
 
+> Current status, 16 December 2026: all 29 canonical control IDs have bounded executable contracts with control-specific publication/input/human-review prerequisites. Earlier milestone counts below are historical. Use ../PLATFORM_COMPLETION_REPORT.md and ../API_CONTRACT_MATRIX.md for current implementation and actual verification; complete scanner-dependent live acceptance remains blocked until a real scanner is configured.
+
 External reviewers: [standalone DPCO identities, invitation-only client connections and PDF-based portfolio](STANDALONE_DPCO_ACCOUNTS.md).
 
 Guided cycle preparation: [setup discovery, independently reviewed carry-forward and atomic bulk owner assignment](CYCLE_PREPARATION_API.md). API-only; guided setup frontend wiring remains pending.
@@ -32,7 +34,7 @@ C04 processor governance: [API contracts, design/review separation and evidence 
 
 C03 high-risk processing and DPIA screening: [API contracts and review boundaries](C03_DPIA_API.md). API-only; combined manual testing is deferred.
 
-The backend uses Django 5.2 LTS, Python 3.12, SQLite with FTS5, and pypdf. The database lives at **var/compliance.sqlite3** and contains the searchable library, regulatory archive and document metadata. New customer originals and audit ZIPs use the [private filesystem store and quarantine gate](PRIVATE_STORAGE_API.md). A ClamAV adapter is implemented; its engine and signatures must be configured separately, otherwise uploads stay quarantined. Use fictional evidence here. The API uses Django accounts and session authentication by default; see [AUTH_API.md](AUTH_API.md). Host ACLs, encryption and scanner deployment remain operational configuration.
+The backend uses Django 5.2 LTS, Python 3.12, SQLite with FTS5, and pypdf. The database lives at **var/compliance.sqlite3** and contains the searchable library, regulatory archive and document metadata. New customer originals and audit ZIPs use the [private filesystem store and integrity checks](PRIVATE_STORAGE_API.md). No antivirus service is required; uploads enter bounded extraction and human review directly. Use fictional evidence here. The API uses Django accounts and session authentication by default; see [AUTH_API.md](AUTH_API.md). Host ACLs, encryption and document processing remain operational configuration.
 
 ## Start the backend
 

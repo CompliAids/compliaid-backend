@@ -111,8 +111,6 @@ class OffboardingTests(PrivateStorageTestMixin, TestCase):
         job = self.ordinary_job()
         claimed = jobs.claim("old-worker", self.workspace.pk)
         blob = self.evidence.blob
-        blob.state, blob.scan_token = "scanning", uuid4()
-        blob.save()
         invitation = models.WorkspaceInvitation.objects.create(workspace=self.workspace, email="invite@example.com", role="contributor",
             digest="INVITATION_SECRET", invited_by=self.owner, expires_at=timezone.now()+timedelta(days=1))
         foreign = models.BackgroundJob.objects.create(workspace=self.foreign, requested_by=self.other,execution_user=self.other,
@@ -123,7 +121,7 @@ class OffboardingTests(PrivateStorageTestMixin, TestCase):
         self.assertFalse(job.retryable)
         self.assertIsNone(job.lease_token)
         self.assertFalse(jobs.complete(job.pk,claimed.lease_token,None))
-        self.assertEqual(blob.state,"quarantined")
+        self.assertIn(blob.state,("available","clean"))
         self.assertIsNone(blob.scan_token)
         self.assertIsNotNone(invitation.revoked_at)
         self.assertNotIn('token',connection.introspection.table_names())

@@ -27,9 +27,6 @@ class PrivateStorageBackend(ABC):
     def delete(self, blob):
         """Idempotently remove exactly one object. No recursive deletion."""
 
-    @abstractmethod
-    def scan_file(self, blob):
-        """Context manager yielding a private file for scanning; clean up on all exits."""
 
     @abstractmethod
     def health(self):
@@ -94,9 +91,6 @@ class LocalPrivateStorage(PrivateStorageBackend):
     def delete(self, blob):
         self.local_path(blob).unlink(missing_ok=True)
 
-    @contextmanager
-    def scan_file(self, blob):
-        yield self.local_path(blob)
 
     def health(self):
         root = self.snapshot_root()

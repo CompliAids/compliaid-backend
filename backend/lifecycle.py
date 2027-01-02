@@ -22,7 +22,7 @@ def worker_allowed(workspace, kind, role):
         return
     if kind == "workspace_export" and role == "owner":
         return
-    if kind in ("purge_content", "scan_evidence") and role in ("owner", "admin"):
+    if kind in ("purge_content",) and role in ("owner", "admin"):
         return
     raise PermissionError("Workspace is closing or closed; this job cannot execute.")
 

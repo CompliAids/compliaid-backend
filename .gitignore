@@ -38,3 +38,18 @@ Thumbs.db
 /research/library/Web-pages/T04_informative-reference-catalogue_e19642.html
 /research/Nigeria-fintech-compliance-library.zip
 /AI_Compliance_Startup_Product_and_Execution_Strategy_Updated.docx
+
+.venv-lfm3/
+ai_artifacts/
+*.safetensors
+CompliAid_AI_Runtime/
+
+# Separate upstream checkout used for local branch comparison.
+/compliaid-backend-latest/
+
+# Generated local artifacts and caches (never deployment source).
+/output/
+/.npm-cache/
+/backend.zip
+/research/library/docs.zip
+/research/library/docs/

@@ -265,19 +265,19 @@ def deliverable(eng,did):
     return row
 
 
-def scanned_bytes(row):
-    """Worker-internal read after scanning, before committing successful processing."""
-    if (not row.blob_id or row.content_status!="available" or row.blob.state!="clean" or row.sha256!=row.blob.sha256
+def verified_deliverable_bytes(row):
+    """Worker-internal read after integrity verification, before committing successful processing."""
+    if (not row.blob_id or row.content_status!="available" or row.blob.state not in ("available","clean") or row.sha256!=row.blob.sha256
             or row.blob.purpose!='dpco_deliverable'):
-        raise service.Conflict("Deliverable is unscanned, quarantined, unavailable or purged")
+        raise service.Conflict("Deliverable is on hold, unavailable or purged")
     raw=private_storage.read(row.blob,row.engagement.handoff.report.workspace_id)
     if service.digest(raw)!=row.sha256: raise service.Conflict("Deliverable integrity changed")
     return raw
 
 
 def clean(row):
-    if not row.job_id or row.job.status!='succeeded': raise service.Conflict('Wait for successful scanning and document processing')
-    return scanned_bytes(row)
+    if not row.job_id or row.job.status!='succeeded': raise service.Conflict('Wait for successful document processing')
+    return verified_deliverable_bytes(row)
 
 
 @api("POST")
@@ -336,13 +336,13 @@ def job_record(job):
     if not row or row.sha256!=job.payload["sha256"] or str(row.engagement.handoff.report_id)!=job.payload["report_id"]:
         raise service.Conflict("Returned-document job provenance changed")
     if row.content_status!="available" or row.blob.scan_revision!=job.payload["scan_revision"]:
-        raise service.Conflict("Returned-document scan state changed")
+        raise service.Conflict("Returned-document availability changed")
     return row
 
 
 def prepare_job(job,actor):
-    row=job_record(job);private_storage.scan(row.blob,actor)
-    row.refresh_from_db();raw=scanned_bytes(row)
+    row=job_record(job);private_storage.verify_available(row.blob,actor)
+    row.refresh_from_db();raw=verified_deliverable_bytes(row)
     if row.filename.lower().endswith('.json'):
         try:
             value=json.loads(raw.decode('utf-8-sig'))
@@ -367,7 +367,7 @@ def review_deliverable(request,rid,hid,did):
     if body["sha256"]!=row.sha256: raise service.Conflict("Review the exact returned version")
     if body["outcome"]=="accepted" and row.size:
         clean(row)
-        if not row.job_id or row.job.status!="succeeded": raise service.Conflict("Wait for scanning and format checks")
+        if not row.job_id or row.job.status!="succeeded": raise service.Conflict("Wait for processing and format checks")
     reason=string(body["reason"],"review reason",2000)
     if row.reviews.count()>=50: raise service.Conflict("Returned-document review limit reached")
     advance(request,eng,body["base_revision"],"deliverable_reviewed",dict(deliverable_id=str(row.pk),sha256=row.sha256,outcome=body["outcome"],reason=reason))
@@ -607,20 +607,20 @@ def register_download(request,did):
 
 
 @api('POST')
-def scan_deliverable(request,rid,hid,did):
+def document_control(request,rid,hid,did):
     native(request);eng=context(request,rid,hid);row=deliverable(eng,did);body=document(request)
-    if set(body)!={'base_revision','action','reason'} or body['action'] not in ('hold','rescan'): raise Invalid('Send base_revision, action hold/rescan, reason')
+    if set(body)!={'base_revision','action','reason'} or body['action'] not in ('hold','release'): raise Invalid('Send base_revision, action hold/release, reason')
     if not row.blob_id or row.content_status not in ('available','recovery_review'): raise service.Conflict('Deliverable content unavailable')
     recovered=row.content_status=='recovery_review'
-    if recovered and body['action']!='rescan': raise service.Conflict('Recovered content needs an explicit rescan and fresh customer review')
-    reason=string(body['reason'],'quarantine reason',2000)
-    advance(request,eng,body['base_revision'],'deliverable_quarantine',dict(deliverable_id=str(row.pk),action=body['action'],reason=reason))
-    blob=row.blob;blob.scan_revision+=1;blob.scan_token=None;blob.state='held' if body['action']=='hold' else 'quarantined';blob.save(update_fields=['scan_revision','scan_token','state'])
-    if body['action']=='rescan':
+    if recovered and body['action']!='release': raise service.Conflict('Recovered content needs an explicit release and fresh customer review')
+    reason=string(body['reason'],'hold reason',2000)
+    advance(request,eng,body['base_revision'],'deliverable_availability',dict(deliverable_id=str(row.pk),action=body['action'],reason=reason))
+    blob=row.blob;blob.scan_revision+=1;blob.scan_token=None;blob.state='held' if body['action']=='hold' else 'available';blob.save(update_fields=['scan_revision','scan_token','state'])
+    if body['action']=='release':
         if recovered:
             row.content_status='available'
             m.AuditorDeliverableReview.objects.create(deliverable=row,outcome='returned',sha256=row.sha256,
-                reason='Recovered content was reactivated for scanning; a fresh customer review is required',actor=request.user)
+                reason='Recovered content was reactivated for processing; a fresh customer review is required',actor=request.user)
         payload=dict(report_id=str(rid),deliverable_id=str(row.pk),sha256=row.sha256,scan_revision=blob.scan_revision)
         response=jobs.enqueue(request,jobs.member(request,review=True),'auditor_deliverable',payload,service.digest(service.canonical(payload).encode()))
         row.job_id=json.loads(response.content)['id'];row.save(update_fields=['job','content_status'])

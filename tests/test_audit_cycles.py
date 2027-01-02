@@ -332,3 +332,41 @@ class AuditCycleReportTests(CycleFixture, TestCase):
         self.update(start="2027-01-01", end="2027-12-31")
         self.link("report", report["id"], status=400)
         self.assertEqual(models.ComplianceReport.objects.get(pk=report["id"]).snapshot_sha256, report["snapshot_sha256"])
+
+
+class AuditYearTests(CycleFixture, TestCase):
+    def test_year_filter_uses_period_without_creating_cycle_and_preserves_workspace(self):
+        mine = self.assessment(self.workspace, start="2024-01-01", end="2024-12-31")
+        self.assessment(self.foreign, start="2024-01-01", end="2024-12-31")
+        before = models.AuditCycle.objects.count()
+        result = self.api("/v1/assessments?audit_year=2024")
+        self.assertEqual([row["id"] for row in result], [mine.pk])
+        self.assertEqual(self.api("/v1/assessments?audit_year=2023"), [])
+        self.assertEqual(models.AuditCycle.objects.count(), before)
+
+    def test_year_filters_evidence_and_latest_plan_scope(self):
+        models.Assessment.objects.filter(pk=self.case.pk).update(start="2024-01-01", end="2024-12-31")
+        models.PlanRevision.objects.filter(pk=self.version.pk).update(start="2024-01-01", end="2024-12-31")
+        data = self.api("/v1/evidence-catalogue?audit_year=2024")
+        self.assertEqual(data["count"], 1)
+        self.assertEqual(self.api("/v1/evidence-catalogue?audit_year=2023")["count"], 0)
+        self.assertEqual(len(self.api("/v1/plans?audit_year=2024")), 1)
+        self.assertEqual(self.api("/v1/plans?audit_year=2023"), [])
+        models.PlanRevision.objects.create(plan=self.plan, revision=2, name="Revised", activity="Review", application="App", environment="test", start="2025-01-01", end="2025-12-31", company_snapshot={}, created_by="fixture")
+        self.assertEqual(self.api("/v1/plans?audit_year=2024"), [])
+
+    def test_year_validation_and_cycle_intersection(self):
+        self.api("/v1/assessments?audit_year=invalid", status=400)
+        self.link("assessment", self.case.pk)
+        self.assertEqual(self.api("/v1/assessments?audit_year=2024&audit_cycle_id="+self.cycle["id"]), [])
+        self.assertEqual(len(self.api("/v1/assessments?audit_year=2026&audit_cycle_id="+self.cycle["id"])), 1)
+
+
+    def test_year_filters_reports_and_manual_tasks_by_their_recorded_period(self):
+        for year in (2023, 2024):
+            models.ComplianceReport.objects.create(workspace=self.workspace, title=f"FY {year}", request_hash="fixture", snapshot_sha256="0"*64, created_by="fixture", snapshot={"summary":{},"audit_cycle":{"start":f"{year}-01-01","end":f"{year}-12-31"}})
+            models.WorkflowActionTask.objects.create(workspace=self.workspace,title=f"FY {year}",owner=self.owner,created_by=self.owner,due_date=f"{year}-06-01")
+        reports = self.api("/v1/reports?audit_year=2024")
+        self.assertEqual([row["title"] for row in reports["reports"]], ["FY 2024"])
+        tasks = self.api("/v1/workflow/tasks?audit_year=2023")
+        self.assertEqual([row["title"] for row in tasks["tasks"]], ["FY 2023"])

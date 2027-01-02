@@ -127,8 +127,7 @@ class ReportingTests(PrivateStorageTestMixin, TestCase):
         quarantine_path = self.casepath+"/evidence/"+self.evidence["id"]
         self.call(quarantine_path+"/quarantine", {"reason":"Fixture security hold"}, "POST")
         self.call(pack["download_url"], status=409)
-        self.call(quarantine_path+"/scan", {}, "POST", status=202)
-        self.assertEqual(jobs.perform_one("fixture-scan"), "succeeded")
+        self.call(quarantine_path+"/release", {"reason":"Fixture hold resolved"}, "POST")
         self.assertEqual(self.call(pack["download_url"], binary=True).content, response.content)
 
     def test_generated_pack_can_receive_a_real_detached_signature_without_changing_zip(self):

@@ -164,7 +164,7 @@ def carry_item(request,cycle,source,item):
             requirement_revision=old.revision if old else None),body=body,values=values,requirement=requirement,warnings=warnings))
     exact(options,['target_requirement_id'])
     evidence=m.Evidence.objects.select_related('blob','case').get(pk=record.pk)
-    if evidence.status not in service.PROCESSED or not private_storage.released(evidence) or shared_evidence.superseded(evidence): raise service.Conflict('Carry only current, processed, clean, unpurged evidence')
+    if evidence.status not in service.PROCESSED or not private_storage.released(evidence) or shared_evidence.superseded(evidence): raise service.Conflict('Carry only current, processed, available, unpurged evidence')
     private_storage.evidence_bytes(evidence,str(cycle.workspace_id))
     target=None
     if options['target_requirement_id'] is not None:
